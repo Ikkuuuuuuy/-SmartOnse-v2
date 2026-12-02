@@ -47,6 +47,9 @@ interface DocumentTypeStat {
   fee: number;
   feeDisplay: string;
   processingDays: number;
+  artaClassification?: string;
+  artaLimit?: string;
+  artaTurnaround?: string;
   requirements: string[];
   category: string;
   legalBasis: string;
@@ -483,6 +486,7 @@ export default function ReportAnalyticsPage() {
           'Service Code',
           'Barangay Document Service',
           'Category',
+          'ARTA Classification (R.A. 11032)',
           'Statutory Legal Basis',
           'Standard SLA Target (Days)',
           'Actual Avg. Turnaround (Days)',
@@ -501,13 +505,15 @@ export default function ReportAnalyticsPage() {
       data.documents.forEach((d) => {
         const actualDays = parseFloat(d.avgTurnaroundDays) || d.processingDays;
         const withinSla = actualDays <= d.processingDays + 0.5;
+        const artaClass = d.artaClassification || (d.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction');
         rows.push(
           [
             d.code,
             d.name,
             d.category,
+            `${artaClass} (${d.processingDays} ${d.processingDays === 1 ? 'Working Day' : 'Working Days'})`,
             d.legalBasis,
-            `${d.processingDays} Business Day(s)`,
+            `${d.processingDays} Working Day(s)`,
             `${d.avgTurnaroundDays} Days`,
             `${d.avgTurnaroundHours} Hours`,
             d.totalRequested,
@@ -573,6 +579,7 @@ export default function ReportAnalyticsPage() {
           'Document Code',
           'Official Document Title',
           'Service Category',
+          'ARTA Classification (R.A. 11032)',
           'Statutory Legal Authority',
           'Standard Fee',
           'SLA Processing Days',
@@ -585,14 +592,16 @@ export default function ReportAnalyticsPage() {
       );
 
       data.documents.forEach((d) => {
+        const artaClass = d.artaClassification || (d.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction');
         rows.push(
           [
             d.code,
             d.name,
             d.category,
+            `${artaClass} (${d.processingDays} ${d.processingDays === 1 ? 'Working Day' : 'Working Days'})`,
             d.legalBasis,
             d.feeDisplay,
-            `${d.processingDays} Business Day(s)`,
+            `${d.processingDays} Working Day(s)`,
             d.requirements.join('; '),
             d.completed,
             `${d.completionRate}%`,
@@ -855,6 +864,7 @@ export default function ReportAnalyticsPage() {
             <tr>
               <th>Code</th>
               <th>Barangay Service / Document</th>
+              <th>ARTA Classification</th>
               <th>Statutory Basis</th>
               <th class="num">SLA Target</th>
               <th class="num">Actual Avg. Turnaround</th>
@@ -869,12 +879,14 @@ export default function ReportAnalyticsPage() {
               .map((d) => {
                 const actualDays = parseFloat(d.avgTurnaroundDays) || d.processingDays;
                 const withinSla = actualDays <= d.processingDays + 0.5;
+                const artaClass = d.artaClassification || (d.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction');
                 return `
                 <tr>
                   <td class="mono">${escHtml(d.code)}</td>
                   <td><strong>${escHtml(d.name)}</strong></td>
+                  <td><strong>${escHtml(artaClass)}</strong></td>
                   <td>${escHtml(d.legalBasis)}</td>
-                  <td class="num">${d.processingDays} Business Day(s)</td>
+                  <td class="num">${d.processingDays} Working Day(s)</td>
                   <td class="num"><strong>${d.avgTurnaroundDays} days (${d.avgTurnaroundHours} hrs)</strong></td>
                   <td class="num">${d.readyForPickup}</td>
                   <td class="num">${d.processing + d.pending}</td>
@@ -954,6 +966,7 @@ export default function ReportAnalyticsPage() {
             <tr>
               <th>Code</th>
               <th>Document Title &amp; Category</th>
+              <th>ARTA Classification</th>
               <th>Statutory Legal Authority</th>
               <th class="num">Official Fee</th>
               <th class="num">Standard SLA</th>
@@ -968,9 +981,10 @@ export default function ReportAnalyticsPage() {
               <tr>
                 <td class="mono"><strong>${escHtml(d.code)}</strong></td>
                 <td><strong>${escHtml(d.name)}</strong><br/><span style="font-size:10px;color:#555;">${escHtml(d.category)}</span></td>
+                <td><strong>${escHtml(d.artaClassification || (d.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction'))}</strong></td>
                 <td>${escHtml(d.legalBasis)}</td>
                 <td class="num"><strong>${escHtml(d.feeDisplay)}</strong></td>
-                <td class="num">${d.processingDays} Business Day(s)</td>
+                <td class="num">${d.processingDays} Working Day(s)</td>
                 <td>${d.requirements.map((req) => `• ${escHtml(req)}`).join('<br/>')}</td>
                 <td class="num">${d.completed} (${d.completionRate}%)</td>
               </tr>`
@@ -2038,6 +2052,7 @@ export default function ReportAnalyticsPage() {
                 <thead className="bg-slate-50 dark:bg-[#0E1B33] text-slate-600 dark:text-slate-300 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 dark:border-blue-900/40">
                   <tr>
                     <th className="py-3 px-4">Barangay Service / Document</th>
+                    <th className="py-3 px-4 text-center">ARTA Classification</th>
                     <th className="py-3 px-4 text-center">Standard SLA Target</th>
                     <th className="py-3 px-4 text-center">Actual Avg. Turnaround</th>
                     <th className="py-3 px-4 text-center">Ready for Pickup</th>
@@ -2050,14 +2065,24 @@ export default function ReportAnalyticsPage() {
                   {data?.documents.map((doc) => {
                     const actualDays = parseFloat(doc.avgTurnaroundDays) || doc.processingDays;
                     const withinSla = actualDays <= doc.processingDays + 0.5;
+                    const artaClass = doc.artaClassification || (doc.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction');
                     return (
                       <tr key={doc.code} className="hover:bg-slate-50/80 dark:hover:bg-[#0E1B33]/60 transition">
                         <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                           {doc.name}
                           <span className="block text-[10px] text-slate-400 font-normal">{doc.category}</span>
                         </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                            artaClass === 'Simple Transaction'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                              : 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50'
+                          }`}>
+                            {artaClass}
+                          </span>
+                        </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-700 dark:text-slate-300">
-                          {doc.processingDays} {doc.processingDays === 1 ? 'Business Day' : 'Business Days'}
+                          {doc.processingDays} {doc.processingDays === 1 ? 'Working Day' : 'Working Days'}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-amber-700 dark:text-amber-400">
                           {doc.avgTurnaroundDays} days ({doc.avgTurnaroundHours} hrs)
@@ -2306,12 +2331,16 @@ export default function ReportAnalyticsPage() {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[10px] font-black px-2 py-0.5 rounded bg-slate-100 dark:bg-[#152747] text-[#9C2007] dark:text-rose-400 border border-slate-200 dark:border-blue-900/40">
                           {doc.code}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase">
-                          {doc.processingDays} Business Day Turnaround
+                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
+                          (doc.artaClassification || (doc.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction')) === 'Simple Transaction'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                            : 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50'
+                        }`}>
+                          {doc.artaClassification || (doc.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction')} ({doc.processingDays} {doc.processingDays === 1 ? 'Working Day' : 'Working Days'})
                         </span>
                       </div>
                       <h4 className="text-base font-black text-slate-900 dark:text-white uppercase mt-1">
@@ -2612,9 +2641,9 @@ export default function ReportAnalyticsPage() {
                   </p>
                 </div>
                 <div>
-                  <span className="font-bold text-slate-400 uppercase text-[9px] block">Standard Turnaround</span>
+                  <span className="font-bold text-slate-400 uppercase text-[9px] block">ARTA Class &amp; Turnaround</span>
                   <p className="font-black text-slate-900 dark:text-white text-sm">
-                    {selectedDocDetails.processingDays} Business Day
+                    {selectedDocDetails.artaClassification || (selectedDocDetails.processingDays <= 1 ? 'Simple Transaction' : 'Complex Transaction')} ({selectedDocDetails.processingDays} {selectedDocDetails.processingDays === 1 ? 'Working Day' : 'Working Days'})
                   </p>
                 </div>
               </div>

@@ -142,7 +142,7 @@ async function main() {
       description: 'Official clearance certifying residency and good moral standing for employment, legal needs, or business requirements.',
       fee: '₱50.00',
       requirements: 'Valid Government ID or Student ID with photo, Proof of residency (Utility bill / Barangay certificate), Community Tax Certificate (Cedula)',
-      processingTime: '1 Business Day',
+      processingTime: 'Simple Transaction (1 Working Day)',
       order: 1,
     },
     {
@@ -151,7 +151,7 @@ async function main() {
       description: 'Official certificate verifying that the applicant is a bonafide resident of Barangay Onse.',
       fee: '₱30.00',
       requirements: 'Valid ID with Barangay Onse residential address, Minimum 6 months continuous residency verification',
-      processingTime: '1 Business Day',
+      processingTime: 'Simple Transaction (1 Working Day)',
       order: 2,
     },
     {
@@ -160,7 +160,7 @@ async function main() {
       description: 'Official certificate issued to low-income residents for medical, educational, legal, or financial assistance.',
       fee: 'FREE',
       requirements: 'Barangay ID or Voter Certificate, Hospital, School, or DSWD Referral Assessment slip',
-      processingTime: 'Same Day',
+      processingTime: 'Simple Transaction (1 Working Day)',
       order: 3,
     },
     {
@@ -169,7 +169,7 @@ async function main() {
       description: 'Waives government pre-employment document fees under Republic Act No. 11261 for entry-level applicants.',
       fee: 'FREE (R.A. 11261)',
       requirements: 'Barangay Oath of Undertaking, Valid School ID or PSA Birth Certificate, Proof of Barangay Onse residency',
-      processingTime: 'Same Day',
+      processingTime: 'Simple Transaction (1 Working Day)',
       order: 4,
     },
     {
@@ -178,7 +178,7 @@ async function main() {
       description: 'Required commercial clearance for business establishments and micro-enterprises operating within Barangay Onse.',
       fee: '₱250.00',
       requirements: 'DTI or SEC Certificate of Registration, Contract of Lease or Proof of Property Ownership, Sanitary and Fire Safety Inspection clearance',
-      processingTime: '2 Business Days',
+      processingTime: 'Complex Transaction (2 Working Days)',
       order: 5,
     },
   ];

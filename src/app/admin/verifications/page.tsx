@@ -22,6 +22,7 @@ import {
   UserPlus
 } from 'lucide-react';
 import TablePagination from '@/components/ui/TablePagination';
+import { broadcastDocSync } from '@/lib/realtimeSync';
 
 interface PendingUser {
   id: string;
@@ -114,6 +115,7 @@ export default function AdminVerificationsPage() {
       const data = await res.json();
       if (data.success) {
         showToast(data.message, 'success');
+        broadcastDocSync({ type: 'USER_VERIFIED' });
         setUsers((prev) => prev.filter((u) => u.id !== userId));
         if (selectedUserForId?.id === userId) {
           setSelectedUserForId(null);

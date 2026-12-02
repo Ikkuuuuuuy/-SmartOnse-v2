@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import TablePagination from '@/components/ui/TablePagination';
 import { formatPhDateTime } from '@/lib/ph-time';
+import { subscribeDocSync } from '@/lib/realtimeSync';
 import { 
   Search, 
   CheckCircle2, 
@@ -22,7 +23,8 @@ import {
   XCircle,
   HelpCircle,
   MessageSquare,
-  Building2
+  Building2,
+  RefreshCw
 } from 'lucide-react';
 import { calculatePickupDeadline, formatPickupDeadline } from '@/lib/tracking';
 
@@ -49,11 +51,26 @@ function TrackContent() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const isFil = language === 'fil';
-  const [trackingNumber, setTrackingNumber] = useState(searchParams.get('trackingNumber') || '');
+  const urlCodeParam = searchParams.get('trackingNumber') || searchParams.get('code') || '';
+  const [trackingNumber, setTrackingNumber] = useState(urlCodeParam);
   const [docData, setDocData] = useState<TrackedDocument | null>(null);
   const [userRequests, setUserRequests] = useState<TrackedDocument[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
+  const [liveUpdateNotice, setLiveUpdateNotice] = useState<string | null>(null);
+
+  // Refs for stable background polling without stale closures
+  const activeCodeRef = useRef<string>(urlCodeParam);
+  const docDataRef = useRef<TrackedDocument | null>(null);
+  const statusMapRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    docDataRef.current = docData;
+    if (docData?.trackingNumber) {
+      activeCodeRef.current = docData.trackingNumber;
+    }
+  }, [docData]);
 
   const deadlineText = useMemo(() => {
     if (docData?.pickupDate) {
@@ -72,60 +89,150 @@ function TrackContent() {
   const [tableCurrentPage, setTableCurrentPage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(5);
 
-  // Fetch logged in resident's requested documents
-  useEffect(() => {
-    if (user?.id) {
-      fetch(`/api/documents?userId=${user.id}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success && Array.isArray(data.requests)) {
-            setUserRequests(data.requests);
-            // If no trackingNumber in URL and we haven't loaded any doc yet, load latest requested doc
-            const codeParam = searchParams.get('trackingNumber');
-            if (!codeParam && data.requests.length > 0 && !docData) {
-              setTrackingNumber(data.requests[0].trackingNumber);
-              handleSearch(data.requests[0].trackingNumber);
-            }
-          }
-        })
-        .catch(() => {});
-    }
-  }, [user]);
+  const announceStatusChange = useCallback((code: string, fromStatus: string | undefined, toStatus: string) => {
+    if (!fromStatus || fromStatus === toStatus) return;
+    const formatS = (s: string) => s.replace(/_/g, ' ');
+    setLiveUpdateNotice(`Real-Time Update: ${code} moved from ${formatS(fromStatus)} to ${formatS(toStatus)}`);
+    setTimeout(() => setLiveUpdateNotice(null), 7000);
+  }, []);
 
-  const handleSearch = async (code?: string) => {
-    const val = (code !== undefined ? code : trackingNumber).trim().toUpperCase();
+  const handleSearch = useCallback(async (code?: string, options?: { silent?: boolean }) => {
+    const val = (code !== undefined ? code : activeCodeRef.current || trackingNumber).trim().toUpperCase();
     if (!val) return;
+    activeCodeRef.current = val;
 
-    setIsLoading(true);
-    setErrorMsg(null);
+    if (!options?.silent) {
+      setIsLoading(true);
+      setErrorMsg(null);
+    }
 
     try {
-      const res = await fetch(`/api/documents?trackingNumber=${encodeURIComponent(val)}`);
+      const res = await fetch(`/api/documents?trackingNumber=${encodeURIComponent(val)}&_ts=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await res.json();
 
       if (!res.ok || !data.success || !data.request) {
-        setDocData(null);
-        setErrorMsg(`No certificate request found for tracking code "${val}". Please double check your code or file a new request.`);
+        if (!options?.silent) {
+          setDocData(null);
+          setErrorMsg(`No certificate request found for tracking code "${val}". Please double check your code or file a new request.`);
+        }
       } else {
-        setDocData(data.request);
+        const nextDoc = data.request as TrackedDocument;
+        const prevStatus =
+          statusMapRef.current[nextDoc.trackingNumber] ??
+          (docDataRef.current?.trackingNumber === nextDoc.trackingNumber ? docDataRef.current.status : undefined);
+        if (prevStatus && prevStatus !== nextDoc.status) {
+          announceStatusChange(nextDoc.trackingNumber, prevStatus, nextDoc.status);
+        }
+        statusMapRef.current[nextDoc.trackingNumber] = nextDoc.status;
+        setDocData(nextDoc);
+        setUserRequests((prev) =>
+          prev.map((item) =>
+            item.trackingNumber === nextDoc.trackingNumber
+              ? { ...item, status: nextDoc.status, remarks: nextDoc.remarks, updatedAt: nextDoc.updatedAt, pickupDate: nextDoc.pickupDate }
+              : item
+          )
+        );
+        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       }
-    } catch (err: unknown) {
-      setDocData(null);
-      setErrorMsg('Failed to look up certificate tracking. Please try again.');
+    } catch {
+      if (!options?.silent) {
+        setDocData(null);
+        setErrorMsg('Failed to look up certificate tracking. Please try again.');
+      }
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [trackingNumber, announceStatusChange]);
+
+  const fetchUserRequests = useCallback(async (options?: { silent?: boolean; autoSelectFirst?: boolean }) => {
+    if (!user?.id) return;
+    try {
+      const res = await fetch(`/api/documents?userId=${encodeURIComponent(user.id)}&_ts=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.requests)) {
+        const incoming = data.requests as TrackedDocument[];
+        for (const req of incoming) {
+          const prevStatus = statusMapRef.current[req.trackingNumber];
+          if (prevStatus && prevStatus !== req.status) {
+            announceStatusChange(req.trackingNumber, prevStatus, req.status);
+          }
+          statusMapRef.current[req.trackingNumber] = req.status;
+        }
+        setUserRequests(incoming);
+        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+
+        if (options?.autoSelectFirst && !urlCodeParam && incoming.length > 0 && !docDataRef.current) {
+          const firstCode = incoming[0].trackingNumber;
+          setTrackingNumber(firstCode);
+          activeCodeRef.current = firstCode;
+          handleSearch(firstCode);
+        }
+      }
+    } catch {
+      // Silent ignore during background sync
+    }
+  }, [user?.id, urlCodeParam, handleSearch, announceStatusChange]);
+
+  // Initial load for logged-in resident + URL query param
+  useEffect(() => {
+    if (user?.id) {
+      fetchUserRequests({ autoSelectFirst: true });
+    }
+  }, [user?.id, fetchUserRequests]);
 
   useEffect(() => {
-    const codeParam = searchParams.get('trackingNumber');
-    if (codeParam) {
-      setTrackingNumber(codeParam);
-      handleSearch(codeParam);
+    if (urlCodeParam) {
+      setTrackingNumber(urlCodeParam);
+      activeCodeRef.current = urlCodeParam;
+      handleSearch(urlCodeParam);
     } else if (!user) {
+      activeCodeRef.current = 'ONSE-2026-8891';
       handleSearch('ONSE-2026-8891');
     }
-  }, [searchParams, user]);
+  }, [urlCodeParam, user, handleSearch]);
+
+  // Real-time auto-sync loop (polls every 3s while tab is visible + instant BroadcastChannel + window focus)
+  useEffect(() => {
+    const syncNow = () => {
+      if (user?.id) {
+        fetchUserRequests({ silent: true });
+      }
+      if (activeCodeRef.current) {
+        handleSearch(activeCodeRef.current, { silent: true });
+      }
+    };
+
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncNow();
+      }
+    }, 3000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const unsubscribeSync = subscribeDocSync(() => {
+      syncNow();
+    });
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      unsubscribeSync();
+    };
+  }, [user?.id, fetchUserRequests, handleSearch]);
 
   const getStepStatus = (step: number) => {
     if (!docData) return 'upcoming';
@@ -186,9 +293,15 @@ function TrackContent() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
 
         <div className="text-center space-y-2">
-          <span className="text-xs font-black uppercase tracking-widest text-[#9C2007] dark:text-rose-400 bg-[#9C2007]/10 dark:bg-rose-950/60 px-3 py-1 rounded-full">
-            {isFil ? 'Real-Time na Pagsubaybay • Sentral na Rehistro' : 'Real-Time Tracking • Central Registry'}
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="text-xs font-black uppercase tracking-widest text-[#9C2007] dark:text-rose-400 bg-[#9C2007]/10 dark:bg-rose-950/60 px-3 py-1 rounded-full">
+              {isFil ? 'Real-Time na Pagsubaybay • Sentral na Rehistro' : 'Real-Time Tracking • Central Registry'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1 rounded-full">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Live Auto-Sync{lastSyncedAt ? ` • ${lastSyncedAt}` : ''}</span>
+            </span>
+          </div>
           <h1 className="text-4xl font-black text-slate-900 dark:text-white uppercase">
             {t('track.title')}
           </h1>
@@ -196,6 +309,23 @@ function TrackContent() {
             {t('track.subtitle')}
           </p>
         </div>
+
+        {/* Real-Time Status Transition Toast */}
+        {liveUpdateNotice && (
+          <div className="p-4 rounded-2xl bg-emerald-600 text-white shadow-xl flex items-center justify-between gap-3 text-xs font-bold animate-in slide-in-from-top-3">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span>{liveUpdateNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveUpdateNotice(null)}
+              className="p-1 rounded-lg hover:bg-white/20 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Logged in Resident's Requested Documents - Paginated Table with Filters */}
         {user && (
@@ -208,16 +338,30 @@ function TrackContent() {
                   <span>Your Certificate Requests</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select any of your applications below to view real-time tracking progress.
+                  Updates automatically in real time — select any application below to inspect details.
                 </p>
               </div>
-              <Link
-                href="/portal/request"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#9C2007] hover:bg-[#8B1A05] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition shrink-0"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>Request for Certificate</span>
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    fetchUserRequests({ silent: true });
+                    if (activeCodeRef.current) handleSearch(activeCodeRef.current, { silent: true });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-[#152747] hover:bg-slate-200 dark:hover:bg-[#1C335C] text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+                  title="Force instant sync now"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Sync Now</span>
+                </button>
+                <Link
+                  href="/portal/request"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#9C2007] hover:bg-[#8B1A05] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition shrink-0"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Request for Certificate</span>
+                </Link>
+              </div>
             </div>
 
             {/* Filters Toolbar */}

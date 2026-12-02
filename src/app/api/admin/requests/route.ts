@@ -7,6 +7,9 @@ import { calculatePickupDeadline } from '@/lib/tracking';
 import { formatPhCompactDateTime } from '@/lib/ph-time';
 import { createNotification, getStatusNotificationCopy } from '@/lib/notifications';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 // GET /api/admin/requests - Fetch all clearance requests from database
 export async function GET(req: Request) {
   try {
@@ -69,10 +72,17 @@ export async function GET(req: Request) {
       };
     });
 
-    return NextResponse.json({
-      success: true,
-      requests: formattedRequests,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        requests: formattedRequests,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        },
+      }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to fetch admin requests';
     return NextResponse.json({ error: message }, { status: 500 });

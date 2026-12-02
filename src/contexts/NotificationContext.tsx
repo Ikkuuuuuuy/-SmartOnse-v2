@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { subscribeDocSync } from '@/lib/realtimeSync';
 
 export interface NotificationItem {
   id: string;
@@ -65,14 +66,20 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     fetchNotifications();
 
-    // Real-time polling every 10 seconds + refresh when window regains focus
-    const interval = setInterval(fetchNotifications, 10000);
+    // Real-time polling every 5 seconds while tab is visible + instant BroadcastChannel + window focus
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 5000);
     const handleFocus = () => fetchNotifications();
     window.addEventListener('focus', handleFocus);
+    const unsubscribeSync = subscribeDocSync(() => fetchNotifications());
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
+      unsubscribeSync();
     };
   }, [user, fetchNotifications]);
 

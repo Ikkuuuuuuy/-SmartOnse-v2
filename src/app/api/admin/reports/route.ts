@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/rbac';
+import { classifyArtaTransaction } from '@/lib/arta';
 import {
   getPhNowParts,
   phDateStart,
@@ -228,6 +229,7 @@ export async function GET(req: Request) {
         category: 'Official Barangay Certification',
         legalBasis: 'Local Government Code of 1991 (R.A. 7160)',
       };
+      const artaInfo = classifyArtaTransaction(dt.processingDays, dt.code || dt.name);
 
       return {
         id: dt.id,
@@ -237,6 +239,9 @@ export async function GET(req: Request) {
         fee: dt.fee,
         feeDisplay: dt.fee === 0 ? 'FREE' : `₱${dt.fee.toFixed(2)}`,
         processingDays: dt.processingDays,
+        artaClassification: artaInfo.classification,
+        artaLimit: artaInfo.statutoryLimit,
+        artaTurnaround: artaInfo.turnaroundDisplay,
         requirements: parseRequirementsList(dt.requirements),
         category: legalInfo.category,
         legalBasis: legalInfo.legalBasis,

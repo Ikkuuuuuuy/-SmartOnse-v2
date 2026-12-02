@@ -335,100 +335,6 @@ export default function RegisterPage() {
     reader.readAsDataURL(file);
   };
 
-  // Helper to load an authentic matching ID for instant demonstration/testing
-  const handleLoadDemoId = (demoType: 'PHILSYS' | 'STUDENT_ID') => {
-    if (typeof window === 'undefined') return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 600;
-    canvas.height = 380;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Background card color
-    ctx.fillStyle = demoType === 'PHILSYS' ? '#F0F9FF' : '#FFF1F2';
-    ctx.fillRect(0, 0, 600, 380);
-
-    // Outer border
-    ctx.strokeStyle = demoType === 'PHILSYS' ? '#0284C7' : '#9C2007';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(10, 10, 580, 360);
-
-    // Header bar
-    ctx.fillStyle = demoType === 'PHILSYS' ? '#0369A1' : '#9C2007';
-    ctx.fillRect(10, 10, 580, 60);
-
-    // Header text
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      demoType === 'PHILSYS'
-        ? 'REPUBLIKA NG PILIPINAS • PHILSYS NATIONAL ID'
-        : 'PHILIPPINES HIGHER EDUCATION • OFFICIAL STUDENT ID',
-      300,
-      46
-    );
-
-    // Card Photo placeholder
-    ctx.fillStyle = '#CBD5E1';
-    ctx.fillRect(35, 95, 110, 145);
-    ctx.fillStyle = '#475569';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CITIZEN PHOTO', 90, 172);
-
-    // Citizen Name
-    ctx.fillStyle = '#0F172A';
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(name || 'Juan Martinez Dela Cruz', 165, 135);
-
-    // Details
-    ctx.font = '13px sans-serif';
-    ctx.fillStyle = '#334155';
-    ctx.fillText(`Date of Birth: ${birthDate || '2004-09-10'}`, 165, 175);
-    ctx.fillText(`Sex / Gender: ${gender || 'Male'}`, 165, 205);
-    ctx.fillText(`Residence: ${address || 'Barangay Onse, San Juan City'}`, 165, 235);
-    ctx.fillText(
-      demoType === 'PHILSYS'
-        ? 'PhilSys Card No: 7120-8839-4019-2811'
-        : 'Student Identification No: 2024-00412-ON',
-      165,
-      270
-    );
-
-    const base64Data = canvas.toDataURL('image/png');
-    setIdImageBase64(base64Data);
-    setIdFileName(demoType === 'PHILSYS' ? 'Official_PhilSys_Card.png' : 'Official_Student_ID.png');
-    setIdFileSize(42000);
-    setIdDimensions({ width: 600, height: 380 });
-    setIdType(demoType);
-
-    setScanning(true);
-    setTimeout(() => {
-      const ocrText = `${demoType === 'PHILSYS' ? 'republika ng pilipinas philsys national id' : 'philippines student id university school'} ${name || 'Juan Martinez Dela Cruz'} ${birthDate || '2004-09-10'} ${gender || 'Male'} ${address || 'Barangay Onse'}`;
-      setLastOcrText(ocrText);
-      const result = scanIdentityDocument({
-        fullName: name || 'Juan Martinez Dela Cruz',
-        firstName: firstName.trim() || 'Juan',
-        middleName: middleName.trim() || 'Martinez',
-        lastName: lastName.trim() || 'Dela Cruz',
-        birthDate: birthDate || '2004-09-10',
-        gender: gender || 'Male',
-        address: address || 'Barangay Onse, San Juan City',
-        residencyType,
-        idType: demoType,
-        imageBase64: base64Data,
-        imageDimensions: { width: 600, height: 380 },
-        fileName: demoType === 'PHILSYS' ? 'Official_PhilSys_Card.png' : 'Official_Student_ID.png',
-        fileSize: 42000,
-        ocrText,
-      });
-      setScanResult(result);
-      setScanning(false);
-    }, 800);
-  };
-
   // Final Registration Submission
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1529,27 +1435,6 @@ export default function RegisterPage() {
                   </p>
                 </div>
               )}
-            </div>
-
-            {/* Quick Demo Test Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-[11px]">
-              <span className="font-bold text-slate-500 dark:text-slate-400">Testing shortcut:</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleLoadDemoId('PHILSYS')}
-                  className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition cursor-pointer"
-                >
-                  ⚡ Load Valid PhilSys ID
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleLoadDemoId('STUDENT_ID')}
-                  className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/50 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/50 transition cursor-pointer"
-                >
-                  ⚡ Load Valid School ID
-                </button>
-              </div>
             </div>
 
             {/* Live Scan Results & Feature Check */}

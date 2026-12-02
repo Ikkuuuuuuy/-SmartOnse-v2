@@ -2,6 +2,8 @@ package ph.gov.barangayonse.smartonse
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -13,11 +15,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 
 /**
- * SCREEN 6: TrackDocumentActivity (Document Status Tracker with Sample Data Lookup)
+ * SCREEN 6: TrackDocumentActivity (Real-Time Document Status Tracker)
  *
- * Reproduces the SmartOnse `/track` page.
- * Validates the tracking number input, searches the predefined + session records
- * in SampleDataRepository, and displays the status card or a helpful error message.
+ * Connected live to PostgreSQL via SmartOnseApiClient with automatic 4-second
+ * foreground polling so status transitions (PENDING -> PROCESSING -> READY_FOR_PICKUP -> COMPLETED)
+ * update in real time without manual page refresh.
  */
 class TrackDocumentActivity : AppCompatActivity() {
 
@@ -33,6 +35,34 @@ class TrackDocumentActivity : AppCompatActivity() {
     private lateinit var tvResultPurpose: TextView
     private lateinit var tvResultRemarks: TextView
     private lateinit var containerSampleList: LinearLayout
+
+    private val syncHandler = Handler(Looper.getMainLooper())
+    private var currentTrackedCode: String? = null
+    private var lastDisplayedStatus: String? = null
+    private val autoSyncRunnable = object : Runnable {
+        override fun run() {
+            currentTrackedCode?.let { code ->
+                SmartOnseApiClient.trackDocumentFromDatabase(code) { record ->
+                    if (record != null) {
+                        if (lastDisplayedStatus != null && !lastDisplayedStatus.equals(record.status, ignoreCase = true)) {
+                            Toast.makeText(
+                                this@TrackDocumentActivity,
+                                "Live Update: ${record.trackingNumber} is now ${record.status}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        displayTrackingRecord(record)
+                    }
+                }
+            }
+            SmartOnseApiClient.syncFromDatabase { synced ->
+                if (synced) {
+                    renderSampleCodesList()
+                }
+            }
+            syncHandler.postDelayed(this, 4000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +131,19 @@ class TrackDocumentActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        syncHandler.removeCallbacks(autoSyncRunnable)
+        syncHandler.postDelayed(autoSyncRunnable, 4000L)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        syncHandler.removeCallbacks(autoSyncRunnable)
+    }
+
     private fun lookupTrackingCode(code: String) {
+        currentTrackedCode = code.trim().uppercase()
         // First show immediate local match if present, then query live PostgreSQL database
         val localMatch = SampleDataRepository.findTrackingByCode(code)
         if (localMatch != null) {
@@ -125,6 +167,7 @@ class TrackDocumentActivity : AppCompatActivity() {
         tvErrorBanner.visibility = View.GONE
         cardResult.visibility = View.VISIBLE
 
+        lastDisplayedStatus = record.status
         tvResultCode.text = record.trackingNumber
         tvResultStatus.text = record.status
         tvResultDocType.text = "${record.documentType} (${record.copies}x)"

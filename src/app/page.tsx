@@ -51,7 +51,8 @@ export default function WelcomePage() {
       title: t('svc.brgy_clearance.title'),
       desc: t('svc.brgy_clearance.desc'),
       fee: '₱50.00',
-      time: '24 Hours',
+      time: 'Simple Transaction (1 Working Day)',
+      arta: 'Simple Transaction',
       badge: 'Most Requested',
       code: 'BRGY_CLEARANCE',
       icon: <FileCheck2 className="w-6 h-6 text-[#9C2007] dark:text-rose-400" />,
@@ -60,7 +61,8 @@ export default function WelcomePage() {
       title: t('svc.residency.title'),
       desc: t('svc.residency.desc'),
       fee: '₱30.00',
-      time: 'Same Day',
+      time: 'Simple Transaction (1 Working Day)',
+      arta: 'Simple Transaction',
       badge: 'Fast Track',
       code: 'CERT_RESIDENCY',
       icon: <Building2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />,
@@ -69,7 +71,8 @@ export default function WelcomePage() {
       title: t('svc.indigency.title'),
       desc: t('svc.indigency.desc'),
       fee: t('services.fee_free'),
-      time: 'Same Day',
+      time: 'Simple Transaction (1 Working Day)',
+      arta: 'Simple Transaction',
       badge: 'Social Welfare',
       code: 'CERT_INDIGENCY',
       icon: <HeartPulse className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />,
@@ -78,7 +81,8 @@ export default function WelcomePage() {
       title: t('svc.jobseeker.title'),
       desc: t('svc.jobseeker.desc'),
       fee: 'FREE (R.A. 11261)',
-      time: 'Same Day',
+      time: 'Simple Transaction (1 Working Day)',
+      arta: 'Simple Transaction',
       badge: 'Youth & Job Aid',
       code: 'FIRST_TIME_JOBSEEKER',
       icon: <Sparkles className="w-6 h-6 text-amber-600 dark:text-amber-400" />,
@@ -87,7 +91,8 @@ export default function WelcomePage() {
       title: t('svc.business.title'),
       desc: t('svc.business.desc'),
       fee: '₱250.00',
-      time: '2-3 Days',
+      time: 'Complex Transaction (2 Working Days)',
+      arta: 'Complex Transaction',
       badge: 'Commercial',
       code: 'BUSINESS_CLEARANCE',
       icon: <TrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />,
@@ -318,9 +323,15 @@ export default function WelcomePage() {
                     <span className="font-black text-[#9C2007] dark:text-rose-400">{service.fee}</span>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 font-bold uppercase tracking-wider">Turnaround:</span>
-                    <span className="font-bold text-slate-700 dark:text-slate-200">{service.time}</span>
+                  <div className="flex items-center justify-between text-[11px] gap-2">
+                    <span className="text-slate-400 font-bold uppercase tracking-wider shrink-0">ARTA Class:</span>
+                    <span className={`font-black text-[10px] px-2 py-0.5 rounded-full ${
+                      service.arta === 'Simple Transaction'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50'
+                        : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50'
+                    }`}>
+                      {service.time}
+                    </span>
                   </div>
 
                   <Link

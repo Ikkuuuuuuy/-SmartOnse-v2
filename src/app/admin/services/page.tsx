@@ -26,11 +26,22 @@ export interface ServiceItem {
   category: string;
   fee: string;
   turnaround: string;
+  artaClassification?: string;
+  artaLimit?: string;
   requirements: string;
   status: 'ACTIVE' | 'INACTIVE';
   monthlyVolume: string;
   description?: string;
 }
+
+const ARTA_TURNAROUND_PRESETS = [
+  'Simple Transaction (1 Working Day)',
+  'Simple Transaction (2 Working Days)',
+  'Simple Transaction (3 Working Days)',
+  'Complex Transaction (2 Working Days)',
+  'Complex Transaction (3-7 Working Days)',
+  'Highly Technical Transaction (Up to 20 Working Days)',
+];
 
 const FALLBACK_SERVICES: ServiceItem[] = [];
 /*
@@ -105,7 +116,7 @@ export default function AdminServicesPage() {
     name: '',
     category: 'General Issuance',
     fee: '₱50.00',
-    turnaround: '24 Hours',
+    turnaround: 'Simple Transaction (1 Working Day)',
     requirements: '',
   });
 
@@ -145,7 +156,7 @@ export default function AdminServicesPage() {
           name: '',
           category: 'General Issuance',
           fee: '₱50.00',
-          turnaround: '24 Hours',
+          turnaround: 'Simple Transaction (1 Working Day)',
           requirements: '',
         });
       } else {
@@ -298,9 +309,15 @@ export default function AdminServicesPage() {
                   <span className="text-slate-400 font-bold">Standard Fee:</span>
                   <span className="font-black text-slate-900 dark:text-white text-sm">{s.fee}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400 font-bold">Processing Time:</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{s.turnaround}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400 font-bold shrink-0">ARTA Class / Time:</span>
+                  <span className={`font-bold text-right ${
+                    (s.artaClassification || (s.turnaround.includes('Complex') ? 'Complex Transaction' : 'Simple Transaction')) === 'Simple Transaction'
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-blue-700 dark:text-blue-300'
+                  }`}>
+                    {s.turnaround}
+                  </span>
                 </div>
                 <div className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   <strong className="text-slate-700 dark:text-slate-300">Requirements:</strong> {s.requirements}
@@ -385,14 +402,16 @@ export default function AdminServicesPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">Turnaround Time</label>
-                  <input
-                    required
+                  <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">ARTA Class &amp; Turnaround</label>
+                  <select
                     value={addForm.turnaround}
                     onChange={(e) => setAddForm({ ...addForm, turnaround: e.target.value })}
-                    placeholder="24 Hours"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#9C2007]"
-                  />
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+                  >
+                    {ARTA_TURNAROUND_PRESETS.map((preset) => (
+                      <option key={preset} value={preset}>{preset}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -479,12 +498,21 @@ export default function AdminServicesPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">Turnaround Time</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">ARTA Class &amp; Turnaround Time</label>
+                <select
+                  value={ARTA_TURNAROUND_PRESETS.includes(editingService.turnaround) ? editingService.turnaround : ARTA_TURNAROUND_PRESETS[0]}
+                  onChange={(e) => setEditingService({ ...editingService, turnaround: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer mb-1.5"
+                >
+                  {ARTA_TURNAROUND_PRESETS.map((preset) => (
+                    <option key={preset} value={preset}>{preset}</option>
+                  ))}
+                </select>
                 <input
                   required
                   value={editingService.turnaround}
                   onChange={(e) => setEditingService({ ...editingService, turnaround: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#9C2007]"
+                  className="w-full px-3.5 py-2 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-600 text-xs"
                 />
               </div>
 

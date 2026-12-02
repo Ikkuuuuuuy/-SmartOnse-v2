@@ -104,13 +104,13 @@ class ChatbotActivity : AppCompatActivity() {
         val lower = q.lowercase()
         return when {
             lower.contains("clearance") && !lower.contains("business") ->
-                "📄 **Barangay Clearance**\n• **Fee:** ₱50.00\n• **Processing Time:** 24 Hours (1 Business Day)\n• **Requirements:**\n  1. Valid Government ID o School ID na may litrato\n  2. Proof of Residency (Utility bill / Lease contract)\n  3. Community Tax Certificate (Cedula)\n\nMaaari kang mag-apply online sa **Request Portal** tab!"
+                "📄 **Barangay Clearance**\n• **Fee:** ₱50.00\n• **ARTA Classification:** Simple Transaction (1 Working Day — R.A. 11032)\n• **Requirements:**\n  1. Valid Government ID o School ID na may litrato\n  2. Proof of Residency (Utility bill / Lease contract)\n  3. Community Tax Certificate (Cedula)\n\nMaaari kang mag-apply online sa **Request Portal** tab!"
 
             lower.contains("indigency") || lower.contains("libre") ->
-                "🤝 **Certificate of Indigency**\n• **Fee:** LIBRE / FREE (Walang bayad)\n• **Turnaround:** Same Day Release\n• **Requirements:**\n  1. Barangay ID o Voter's Certification\n  2. Referral Slip, Medical Abstract, o School Assessment\n\nIto ay para sa medical, educational, DSWD, o financial assistance."
+                "🤝 **Certificate of Indigency**\n• **Fee:** LIBRE / FREE (Walang bayad)\n• **ARTA Classification:** Simple Transaction (1 Working Day — R.A. 11032)\n• **Requirements:**\n  1. Barangay ID o Voter's Certification\n  2. Referral Slip, Medical Abstract, o School Assessment\n\nIto ay para sa medical, educational, DSWD, o financial assistance."
 
             lower.contains("jobseeker") || lower.contains("11261") ->
-                "🎓 **First-Time Jobseeker Certificate (R.A. 11261)**\n• **Fee:** 100% FREE under Republic Act No. 11261\n• **Turnaround:** Same Day\n• **Requirements:**\n  1. Nilagdaang Barangay Oath of Undertaking\n  2. Valid School ID, Diploma, o PSA Birth Certificate\n  3. Katunayan ng 6+ buwang paninirahan sa Barangay Onse."
+                "🎓 **First-Time Jobseeker Certificate (R.A. 11261)**\n• **Fee:** 100% FREE under Republic Act No. 11261\n• **ARTA Classification:** Simple Transaction (1 Working Day — R.A. 11032)\n• **Requirements:**\n  1. Nilagdaang Barangay Oath of Undertaking\n  2. Valid School ID, Diploma, o PSA Birth Certificate\n  3. Katunayan ng 6+ buwang paninirahan sa Barangay Onse."
 
             lower.contains("captain") || lower.contains("chairman") || lower.contains("opisyal") || lower.contains("official") || lower.contains("sk") ->
                 "🏛️ **Barangay Onse & SK Council (2023–2026)**\n• **Punong Barangay:** Hon. Roberto B. Alba\n• **Barangay Secretary:** Maria Elena C. Gomez\n• **Barangay Treasurer:** Elena V. Gutierrez\n• **SK Chairperson:** Hon. John Michael D. Permato\n\nBuksan ang **About & Officials** screen upang makita ang buong listahan ng 20 opisyal at kanilang committee!"
@@ -125,7 +125,7 @@ class ChatbotActivity : AppCompatActivity() {
                 "📍 **Barangay Onse Hall Location & Office Hours:**\n• **Address:** Ibuna corner P. Guevarra Street, Barangay Onse, San Juan City\n• **Office Hours:** Lunes hanggang Biyernes, 8:00 AM – 5:00 PM\n• **Email:** info@onse.gov.ph | DPO: privacy@onse.gov.ph"
 
             lower.contains("business") ->
-                "🏢 **Barangay Business Clearance**\n• **Fee:** ₱250.00\n• **Processing Time:** 2 Business Days\n• **Requirements:** DTI/SEC Registration, Contract of Lease, at Sanitary/Fire Safety clearance."
+                "🏢 **Barangay Business Clearance**\n• **Fee:** ₱250.00\n• **ARTA Classification:** Complex Transaction (2 Working Days — R.A. 11032)\n• **Requirements:** DTI/SEC Registration, Contract of Lease, at Sanitary/Fire Safety clearance."
 
             else ->
                 "Salamat sa iyong tanong tungkol sa **\"$q\"**! 💡\n\nSa **SmartOnse Mobile App**, maaari kang:\n1. Mag-apply ng **Barangay Clearance, Residency, Indigency, Jobseeker, o Business Permit** sa **Request** tab.\n2. Mag-check ng pickup status gamit ang tracking code (`ONSE-2026-8891`) sa **Track** tab.\n3. Tumawag sa Barangay Onse Desk sa **(02) 8123-4567**."

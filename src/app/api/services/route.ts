@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { classifyArtaTransaction } from '@/lib/arta';
 
 export const revalidate = 0; // Dynamic, real-time
 
@@ -41,27 +42,43 @@ export async function GET() {
           .replace(/^_+|_+$/g, '')
           .slice(0, 30) || 'SERVICE_DOC';
 
+      const code = matchingDocType?.code || fallbackCode;
+      const arta = classifyArtaTransaction(
+        matchingDocType?.processingDays ?? s.processingTime,
+        code || s.title
+      );
+
       return {
         id: matchingDocType?.id || s.id,
-        code: matchingDocType?.code || fallbackCode,
+        code,
         name: s.title,
         description: s.description,
         fee: s.fee,
-        time: s.processingTime,
+        time: arta.turnaroundDisplay,
+        standardSla: arta.standardSla,
+        artaClassification: arta.classification,
+        artaLimit: arta.statutoryLimit,
+        processingDays: arta.processingDays,
         requirements: s.requirements,
       };
     });
 
     // Format all public services
-    const publicServices = services.map((s) => ({
-      id: s.id,
-      title: s.title,
-      category: s.category,
-      description: s.description,
-      fee: s.fee,
-      turnaround: s.processingTime,
-      requirements: s.requirements,
-    }));
+    const publicServices = services.map((s) => {
+      const arta = classifyArtaTransaction(s.processingTime, s.title);
+      return {
+        id: s.id,
+        title: s.title,
+        category: s.category,
+        description: s.description,
+        fee: s.fee,
+        turnaround: arta.turnaroundDisplay,
+        standardSla: arta.standardSla,
+        artaClassification: arta.classification,
+        artaLimit: arta.statutoryLimit,
+        requirements: s.requirements,
+      };
+    });
 
     return NextResponse.json({
       success: true,

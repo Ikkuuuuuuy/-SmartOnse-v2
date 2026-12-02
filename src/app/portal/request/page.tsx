@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { formatPhDateTime } from '@/lib/ph-time';
+import { broadcastDocSync } from '@/lib/realtimeSync';
 import { 
   FileText, 
   CheckCircle2, 
@@ -28,15 +29,16 @@ interface CertificateType {
   name: string;
   fee: string;
   time: string;
+  artaClassification?: string;
   description?: string;
 }
 
 const DOC_TYPES: CertificateType[] = [
-  { code: 'BRGY_CLEARANCE', name: 'Barangay Clearance', fee: '₱50.00', time: '24 Hours', description: 'General clearance for employment, postal ID, bank, or NBI application.' },
-  { code: 'CERT_RESIDENCY', name: 'Certificate of Residency', fee: '₱30.00', time: 'Same Day', description: 'Official verification that you are a bonafide resident of Barangay Onse.' },
-  { code: 'CERT_INDIGENCY', name: 'Certificate of Indigency', fee: 'FREE', time: 'Same Day', description: 'Fee-exempted certificate for hospital financial assistance, DSWD, and scholarships.' },
-  { code: 'FIRST_TIME_JOBSEEKER', name: 'First-Time Jobseeker Certificate', fee: 'FREE (R.A. 11261)', time: 'Same Day', description: 'Statutory fee exemption for pre-employment requirements under RA 11261.' },
-  { code: 'BUSINESS_CLEARANCE', name: 'Barangay Business Clearance', fee: '₱250.00', time: '2 Days', description: 'Commercial clearance endorsement for San Juan City Hall business permit.' },
+  { code: 'BRGY_CLEARANCE', name: 'Barangay Clearance', fee: '₱50.00', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'General clearance for employment, postal ID, bank, or NBI application.' },
+  { code: 'CERT_RESIDENCY', name: 'Certificate of Residency', fee: '₱30.00', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'Official verification that you are a bonafide resident of Barangay Onse.' },
+  { code: 'CERT_INDIGENCY', name: 'Certificate of Indigency', fee: 'FREE', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'Fee-exempted certificate for hospital financial assistance, DSWD, and scholarships.' },
+  { code: 'FIRST_TIME_JOBSEEKER', name: 'First-Time Jobseeker Certificate', fee: 'FREE (R.A. 11261)', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'Statutory fee exemption for pre-employment requirements under RA 11261.' },
+  { code: 'BUSINESS_CLEARANCE', name: 'Barangay Business Clearance', fee: '₱250.00', time: 'Complex Transaction (2 Working Days)', artaClassification: 'Complex Transaction', description: 'Commercial clearance endorsement for San Juan City Hall business permit.' },
 ];
 
 function parseFee(feeStr: string): number {
@@ -99,7 +101,7 @@ interface SubmissionSuccessData {
 function RequestContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isLoading } = useAuth();
+  const { user, updateUser, isLoading } = useAuth();
   const { addNotification } = useNotifications();
 
   const [availableDocTypes, setAvailableDocTypes] = useState<CertificateType[]>(DOC_TYPES);
@@ -166,6 +168,31 @@ function RequestContent() {
       setAddress(user.address || 'Lt. Artiaga St., Barangay Onse, San Juan City');
     }
   }, [user]);
+
+  // Live check when resident account is pending admin verification so it unlocks immediately without refresh
+  useEffect(() => {
+    if (!user || user.isVerified !== false) return;
+    const checkVerification = async () => {
+      try {
+        const res = await fetch('/api/profile', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.user?.isVerified) {
+            updateUser({ isVerified: true, roleTitle: 'Verified Resident' });
+          }
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+    checkVerification();
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        checkVerification();
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [user, updateUser]);
 
   // Handlers for copy counter and selection
   const handleToggleItem = (code: string) => {
@@ -305,6 +332,11 @@ function RequestContent() {
       }
 
       setSuccessData(data);
+      broadcastDocSync({
+        type: 'NEW_REQUEST',
+        trackingNumber: data.trackingNumbers?.[0],
+        status: 'PENDING',
+      });
 
       // Notification for admin desk
       const itemSummary = computation.itemsList.map((i) => `${i.name} (${i.copies}x)`).join(', ');
@@ -582,7 +614,7 @@ function RequestContent() {
                           className="mt-1 w-4 h-4 rounded text-[#9C2007] focus:ring-[#9C2007] cursor-pointer"
                         />
                         <div className="space-y-0.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-slate-900 dark:text-white text-sm">
                               {type.name}
                             </span>
@@ -595,9 +627,18 @@ function RequestContent() {
                             >
                               {type.fee}
                             </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                (type.artaClassification || (type.code === 'BUSINESS_CLEARANCE' ? 'Complex Transaction' : 'Simple Transaction')) === 'Simple Transaction'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                                  : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50'
+                              }`}
+                            >
+                              {type.time || 'Simple Transaction (1 Working Day)'}
+                            </span>
                           </div>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {type.description || `Turnaround: ${type.time}`}
+                            {type.description || `ARTA Classification: ${type.time}`}
                           </p>
                         </div>
                       </div>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/rbac';
+import { classifyArtaTransaction, parseProcessingDays } from '@/lib/arta';
 
 // PATCH /api/admin/services/[id] - Update service / document rate
 export async function PATCH(
@@ -41,11 +42,8 @@ export async function PATCH(
       updated.fee.toLowerCase().includes('free')
         ? 0.0
         : parseFloat(updated.fee.replace(/[^0-9.]/g, '')) || 0.0;
-    const parsedDays = updated.processingTime.toLowerCase().includes('2 day')
-      ? 2
-      : updated.processingTime.toLowerCase().includes('3 day')
-      ? 3
-      : 1;
+    const parsedDays = parseProcessingDays(updated.processingTime);
+    const arta = classifyArtaTransaction(updated.processingTime, updated.title);
     const matchTitle = existing?.title || updated.title;
 
     await prisma.documentType.updateMany({
@@ -72,7 +70,9 @@ export async function PATCH(
         name: updated.title,
         category: updated.category,
         fee: updated.fee,
-        turnaround: updated.processingTime,
+        turnaround: arta.turnaroundDisplay,
+        artaClassification: arta.classification,
+        artaLimit: arta.statutoryLimit,
         requirements: updated.requirements,
         status: updated.isActive ? 'ACTIVE' : 'INACTIVE',
         description: updated.description,

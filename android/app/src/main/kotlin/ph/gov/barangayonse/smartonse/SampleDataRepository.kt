@@ -109,7 +109,7 @@ object SampleDataRepository {
             title = "Barangay Clearance",
             category = "General Issuance",
             fee = "₱50.00",
-            processingTime = "24 Hours / 1 Business Day",
+            processingTime = "Simple Transaction (1 Working Day)",
             description = "Official clearance certifying residency and good moral standing in Barangay Onse for employment, postal ID, bank requirements, or legal transactions.",
             requirements = listOf(
                 "Valid Government ID or Student ID with photo",
@@ -125,7 +125,7 @@ object SampleDataRepository {
             title = "Certificate of Residency",
             category = "Civil Verification",
             fee = "₱30.00",
-            processingTime = "Same Day",
+            processingTime = "Simple Transaction (1 Working Day)",
             description = "Official document certifying that the applicant is a bonafide resident of Barangay Onse, San Juan City.",
             requirements = listOf(
                 "Valid ID showing Barangay Onse residential address",
@@ -140,7 +140,7 @@ object SampleDataRepository {
             title = "Certificate of Indigency",
             category = "Social Welfare & Health",
             fee = "FREE",
-            processingTime = "Same Day",
+            processingTime = "Simple Transaction (1 Working Day)",
             description = "Issued to low-income residents of Barangay Onse to avail of medical, hospital, educational scholarship, DSWD, or legal assistance.",
             requirements = listOf(
                 "Barangay ID or Voter's Certification",
@@ -155,7 +155,7 @@ object SampleDataRepository {
             title = "First-Time Jobseeker Certificate",
             category = "Youth & Employment Aid",
             fee = "FREE (R.A. 11261)",
-            processingTime = "Same Day",
+            processingTime = "Simple Transaction (1 Working Day)",
             description = "Waives government pre-employment document fees (NBI, Police Clearance, Birth Certificate) under Republic Act No. 11261 for entry-level job applicants.",
             requirements = listOf(
                 "Signed Barangay Oath of Undertaking (R.A. 11261 Form)",
@@ -171,7 +171,7 @@ object SampleDataRepository {
             title = "Barangay Business Clearance",
             category = "Commerce & Permits",
             fee = "₱250.00",
-            processingTime = "2 Business Days",
+            processingTime = "Complex Transaction (2 Working Days)",
             description = "Required annual commercial clearance for stores, sari-sari stores, and business establishments operating within Barangay Onse.",
             requirements = listOf(
                 "DTI Business Name or SEC Registration Certificate",
@@ -187,7 +187,7 @@ object SampleDataRepository {
             title = "Solo Parent Residency Endorsement",
             category = "Social Welfare & Health",
             fee = "FREE",
-            processingTime = "1 Business Day",
+            processingTime = "Simple Transaction (1 Working Day)",
             description = "Barangay certification endorsing solo parents to the San Juan City CSWDD for Solo Parent ID issuance under R.A. 11861.",
             requirements = listOf(
                 "Valid Government ID with Barangay Onse address",

@@ -61,7 +61,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="⏱ 1 Business Day"
+            android:text="⏱ Simple Transaction (1 Working Day)"
             android:textColor="#059669"
             android:textSize="11sp"
             android:textStyle="bold" />

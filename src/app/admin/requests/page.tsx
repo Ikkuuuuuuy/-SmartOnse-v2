@@ -19,8 +19,8 @@ import {
 } from 'lucide-react';
 import TablePagination from '@/components/ui/TablePagination';
 import TableSortHeader from '@/components/ui/TableSortHeader';
-import { useNotifications } from '@/contexts/NotificationContext';
 import QRCodeImage from '@/components/ui/QRCodeImage';
+import { broadcastDocSync, subscribeDocSync } from '@/lib/realtimeSync';
 
 export interface ClearanceRequest {
   id: string;
@@ -320,7 +320,6 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
 */
 
 export default function AdminRequestsPage() {
-  const { addNotification } = useNotifications();
   const [requests, setRequests] = useState<ClearanceRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -350,10 +349,10 @@ export default function AdminRequestsPage() {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  const fetchRequests = async () => {
-    setIsLoading(true);
+  const fetchRequests = async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setIsLoading(true);
     try {
-      const res = await fetch('/api/admin/requests?sort=asc');
+      const res = await fetch(`/api/admin/requests?sort=asc&_ts=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.requests)) {
         setRequests(data.requests);
@@ -361,7 +360,7 @@ export default function AdminRequestsPage() {
     } catch (err) {
       console.error('Failed to fetch requests from API:', err);
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
   };
 
@@ -374,6 +373,22 @@ export default function AdminRequestsPage() {
       if (search) setSearchTerm(search);
       if (status) setStatusFilter(status);
     }
+
+    // Real-time auto-sync of admin request queue (5s visible polling + BroadcastChannel + focus)
+    const syncSilent = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchRequests({ silent: true });
+      }
+    };
+    const interval = setInterval(syncSilent, 5000);
+    window.addEventListener('focus', syncSilent);
+    const unsubscribeSync = subscribeDocSync(() => fetchRequests({ silent: true }));
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncSilent);
+      unsubscribeSync();
+    };
   }, []);
 
   const updateStatus = async (id: string, newStatus: any, remarks?: string) => {
@@ -396,52 +411,22 @@ export default function AdminRequestsPage() {
       );
     }
 
-    // Trigger in-app notification for ALL status transitions
-    if (target) {
-      try {
-        let title = `Status Updated: ${newStatus}`;
-        let description = `Request #${target.trackingNumber} (${target.documentType}) is now ${newStatus}.`;
-        let notifType: 'request' | 'alert' | 'system' = 'request';
-
-        if (newStatus === 'PROCESSING') {
-          title = 'Application Under Review ⏳';
-          description = `Your ${target.documentType} (#${target.trackingNumber}) is under verification by desk officers. Residency is being verified against the Barangay Registry of Inhabitants (RBI).`;
-          notifType = 'request';
-        } else if (newStatus === 'READY_FOR_PICKUP') {
-          title = 'Document Ready for Pickup! 📄';
-          description = `Your ${target.documentType} (#${target.trackingNumber}) is signed, sealed, and ready! Claim at Window 2, Barangay Onse Hall (Mon-Fri 8:00 AM - 5:00 PM) within 5 business days. Bring 1 valid ID.`;
-          notifType = 'request';
-        } else if (newStatus === 'COMPLETED') {
-          title = 'Document Completed & Released ✅';
-          description = `Your ${target.documentType} (#${target.trackingNumber}) has been officially released. Your certificate is permanently verifiable via QR code.`;
-          notifType = 'system';
-        } else if (newStatus === 'REJECTED') {
-          title = 'Certificate Request Rejected ⚠️';
-          description = `Application #${target.trackingNumber} (${target.documentType}) was rejected.${remarks ? ` Reason: ${remarks}.` : ''} Please review feedback on your tracking page or visit Window 2.`;
-          notifType = 'alert';
-        }
-
-        addNotification({
-          title,
-          description,
-          type: notifType,
-          targetRole: 'resident',
-          targetUserId: target.userId || undefined,
-          href: `/track?trackingNumber=${target.trackingNumber}`,
-        });
-      } catch (e) {
-        console.error('Failed to trigger in-app notification:', e);
-      }
-    }
-
     try {
       const payload: Record<string, any> = { id, status: newStatus };
       if (remarks !== undefined) payload.remarks = remarks;
-      await fetch('/api/admin/requests', {
+      const res = await fetch('/api/admin/requests', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (res.ok) {
+        // Notify all open resident /track tabs and notification bells in real time
+        broadcastDocSync({
+          type: 'STATUS_UPDATED',
+          trackingNumber: target?.trackingNumber,
+          status: newStatus,
+        });
+      }
     } catch (err) {
       console.error('Failed to persist status change:', err);
     }
@@ -780,7 +765,7 @@ export default function AdminRequestsPage() {
 
         <div className="flex items-center gap-2.5">
           <button
-            onClick={fetchRequests}
+            onClick={() => fetchRequests()}
             disabled={isLoading}
             className="px-3.5 py-2 bg-slate-50 dark:bg-[#0E1B33] hover:bg-slate-100 dark:hover:bg-[#152747] border border-slate-200 dark:border-blue-900/40 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             title="Refresh requests from database"

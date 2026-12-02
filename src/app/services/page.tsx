@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { classifyArtaTransaction } from '@/lib/arta';
 
 export default function ServicesPage() {
   const { language, t } = useLanguage();
@@ -27,6 +28,7 @@ export default function ServicesPage() {
               }
 
               const icon = c.code?.includes('CLEARANCE') ? '📄' : c.code?.includes('RESIDENCY') ? '🏠' : c.code?.includes('INDIGENCY') ? '🤝' : c.code?.includes('JOBSEEKER') ? '💼' : c.code?.includes('BUSINESS') ? '🏢' : '📋';
+              const arta = classifyArtaTransaction(c.processingDays ?? c.time, c.code || c.name);
 
               return {
                 id: c.id || index,
@@ -35,7 +37,9 @@ export default function ServicesPage() {
                 description: c.description,
                 icon_svg: icon,
                 fee: c.fee,
-                turnaround: c.time || '1 Business Day',
+                turnaround: isFil ? arta.turnaroundDisplayFil : arta.turnaroundDisplay,
+                artaClassification: c.artaClassification || arta.classification,
+                artaLimit: c.artaLimit || arta.statutoryLimit,
                 requirements: Array.isArray(reqs) ? reqs : [reqs],
               };
             });
@@ -61,7 +65,9 @@ export default function ServicesPage() {
         : 'Official clearance certifying residency and good moral standing for employment, legal needs, or business requirements.',
       icon_svg: '📄',
       fee: '₱50.00',
-      turnaround: isFil ? '1 Araw ng Trabaho' : '1 Business Day',
+      turnaround: isFil ? 'Simple Transaction (1 Araw ng Trabaho)' : 'Simple Transaction (1 Working Day)',
+      artaClassification: 'Simple Transaction',
+      artaLimit: 'ARTA R.A. 11032: Max 3 Working Days',
       requirements: isFil
         ? [
             'Balidong Government ID o Student ID na may litrato',
@@ -83,7 +89,9 @@ export default function ServicesPage() {
         : 'Official certificate verifying that the applicant is a bonafide resident of Barangay Onse.',
       icon_svg: '🏠',
       fee: '₱30.00',
-      turnaround: isFil ? '1 Araw ng Trabaho' : '1 Business Day',
+      turnaround: isFil ? 'Simple Transaction (1 Araw ng Trabaho)' : 'Simple Transaction (1 Working Day)',
+      artaClassification: 'Simple Transaction',
+      artaLimit: 'ARTA R.A. 11032: Max 3 Working Days',
       requirements: isFil
         ? [
             'Balidong ID na may tirahan sa Barangay Onse',
@@ -103,7 +111,9 @@ export default function ServicesPage() {
         : 'Official certificate issued to low-income residents for medical, educational, legal, or financial assistance.',
       icon_svg: '📝',
       fee: isFil ? 'LIBRE' : 'FREE',
-      turnaround: isFil ? 'Sa Araw Din Nito / 24 Oras' : 'Same Day / 24 Hours',
+      turnaround: isFil ? 'Simple Transaction (1 Araw ng Trabaho)' : 'Simple Transaction (1 Working Day)',
+      artaClassification: 'Simple Transaction',
+      artaLimit: 'ARTA R.A. 11032: Max 3 Working Days',
       requirements: isFil
         ? [
             'Barangay ID o Sertipiko ng Botante',
@@ -123,7 +133,9 @@ export default function ServicesPage() {
         : 'Waives government pre-employment document fees under Republic Act No. 11261 for entry-level applicants.',
       icon_svg: '🎓',
       fee: isFil ? 'LIBRE (R.A. 11261)' : 'FREE (R.A. 11261)',
-      turnaround: isFil ? 'Sa Araw Din Nito' : 'Same Day',
+      turnaround: isFil ? 'Simple Transaction (1 Araw ng Trabaho)' : 'Simple Transaction (1 Working Day)',
+      artaClassification: 'Simple Transaction',
+      artaLimit: 'ARTA R.A. 11032: Max 3 Working Days',
       requirements: isFil
         ? [
             'Nilagdaang Barangay Oath of Undertaking',
@@ -145,7 +157,9 @@ export default function ServicesPage() {
         : 'Required commercial clearance for business establishments and micro-enterprises operating within Barangay Onse.',
       icon_svg: '💼',
       fee: '₱250.00',
-      turnaround: isFil ? '2 Araw ng Trabaho' : '2 Business Days',
+      turnaround: isFil ? 'Complex Transaction (2 Araw ng Trabaho)' : 'Complex Transaction (2 Working Days)',
+      artaClassification: 'Complex Transaction',
+      artaLimit: 'ARTA R.A. 11032: Max 7 Working Days',
       requirements: isFil
         ? [
             'DTI o SEC Certificate of Registration',
@@ -165,7 +179,7 @@ export default function ServicesPage() {
       <div className="max-w-7xl mx-auto">
 
         {/* Header Section */}
-        <header className="mb-16 text-center">
+        <header className="mb-10 text-center">
           <div>
             <h1 className="text-5xl md:text-6xl font-black text-slate-900 dark:text-white tracking-tighter uppercase mb-4">
               {isFil ? 'Mga E-Serbisyo ng ' : 'Barangay '}
@@ -179,6 +193,31 @@ export default function ServicesPage() {
             <div className="h-1 w-20 bg-[#9C2007] mx-auto rounded-full"></div>
           </div>
         </header>
+
+        {/* ARTA Citizen's Charter Classification Legend (R.A. 11032) */}
+        <div className="mb-10 p-5 rounded-3xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800/50">
+              ARTA Citizen&apos;s Charter • R.A. 11032
+            </span>
+            <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">
+              {isFil ? 'Klasipikasyon ng Transaksyon ayon sa ARTA ng Barangay' : 'Barangay ARTA Transaction Classification'}
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              {isFil
+                ? 'Ang mga 1-araw na sertipiko at clearance ay nakategorya bilang Simple Transaction sa ilalim ng Anti-Red Tape Act (R.A. 11032).'
+                : 'Standard 1-day clearances and certificates are classified as Simple Transactions under the Anti-Red Tape Authority (ARTA / R.A. 11032).'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0 text-[11px]">
+            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 font-bold">
+              Simple Transaction: 1 Working Day (Max 3 Days)
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/50 text-blue-800 dark:text-blue-300 font-bold">
+              Complex Transaction: 2 Working Days (Max 7 Days)
+            </span>
+          </div>
+        </div>
 
         {/* Services Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
@@ -204,9 +243,19 @@ export default function ServicesPage() {
                   <span className="text-slate-400 dark:text-slate-500 font-bold">{t('services.fee_label')}</span>
                   <span className="font-black text-[#9C2007] dark:text-rose-400">{service.fee}</span>
                 </div>
-                <div className="flex justify-between items-center text-xs mb-6">
+                <div className="flex justify-between items-center text-xs mb-3">
+                  <span className="text-slate-400 dark:text-slate-500 font-bold">ARTA Class:</span>
+                  <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
+                    (service.artaClassification || 'Simple Transaction') === 'Simple Transaction'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                      : 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50'
+                  }`}>
+                    {service.artaClassification || 'Simple Transaction'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-xs mb-6 gap-2">
                   <span className="text-slate-400 dark:text-slate-500 font-bold">{t('services.turnaround_label')}</span>
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{service.turnaround}</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300 text-right">{service.turnaround}</span>
                 </div>
 
                 <div className="flex flex-col gap-2">

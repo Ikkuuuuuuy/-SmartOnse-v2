@@ -3,6 +3,8 @@ package ph.gov.barangayonse.smartonse
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -37,6 +39,24 @@ class SystemDashboardActivity : AppCompatActivity() {
 
     private var activeSubTab = "REQUESTS"
     private var latestPayload: SmartOnseApiClient.DashboardPayload? = null
+    private val syncHandler = Handler(Looper.getMainLooper())
+    private val autoSyncRunnable = object : Runnable {
+        override fun run() {
+            loadDashboardFromDatabase()
+            syncHandler.postDelayed(this, 5000L)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncHandler.removeCallbacks(autoSyncRunnable)
+        syncHandler.postDelayed(autoSyncRunnable, 5000L)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        syncHandler.removeCallbacks(autoSyncRunnable)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

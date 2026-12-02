@@ -2,16 +2,16 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { 
-  ShieldCheck, 
-  Lock, 
-  Scale, 
-  FileText, 
-  Building2, 
-  Mail, 
-  Phone, 
-  Eye, 
-  CheckCircle2, 
+import {
+  ShieldCheck,
+  Lock,
+  Scale,
+  FileText,
+  Building2,
+  Mail,
+  Phone,
+  Eye,
+  CheckCircle2,
   AlertTriangle,
   ArrowLeft
 } from 'lucide-react';
@@ -20,7 +20,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[#FDF8F6] pt-28 md:pt-36 pb-24 px-4 sm:px-6 lg:px-12 font-sans text-slate-800">
       <div className="max-w-4xl mx-auto space-y-10">
-        
+
         {/* Back Link */}
         <Link
           href="/"
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
 
         {/* Comprehensive Policy Clauses */}
         <div className="bg-white rounded-3xl sm:rounded-[3rem] p-8 sm:p-12 shadow-xl border border-slate-100 space-y-10 text-xs sm:text-sm leading-relaxed text-slate-700">
-          
+
           {/* Section 1: Declaration of Policy */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-black text-slate-900 uppercase flex items-center gap-2 border-b border-slate-100 pb-2">

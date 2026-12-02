@@ -362,7 +362,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
             intro +
             `**Karagdagang Impormasyon:**\n` +
             `• **Bayad:** ${feeStr} *(LIBRE para sa First-Time Jobseekers)*\n` +
-            `• **Tagal ng Proseso:** ${doc?.processingDays || 1} Business Day\n\n` +
+            `• **Klasipikasyon at Tagal (ARTA):** Simple Transaction (${doc?.processingDays || 1} Working Day — R.A. 11032)\n\n` +
             `👉 [Mag-apply ng Barangay Clearance Online](/portal/request)`,
           category: 'services',
           suggestions: ['Magkano ang Business Clearance?', 'Libre ba ang Certificate of Indigency?', 'Paano mag-track ng request?'],
@@ -374,7 +374,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           reply:
             `💰 **Bayad sa Barangay Clearance:** **${feeStr}** *(LIBRE kung First-Time Jobseeker sa ilalim ng R.A. 11261)*\n\n` +
             `• **Requirements:** ${reqList.join(', ')}\n` +
-            `• **Tagal:** ${doc?.processingDays || 1} Business Day\n\n` +
+            `• **Klasipikasyon (ARTA):** Simple Transaction (${doc?.processingDays || 1} Working Day)\n\n` +
             `👉 [Mag-apply Online](/portal/request)`,
           category: 'services',
           suggestions: ['Requirements sa First-Time Jobseeker?', 'Libre ba ang Certificate of Indigency?'],
@@ -386,7 +386,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           intro +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
           `• **Bayad:** ${feeStr} *(LIBRE para sa First-Time Jobseekers)*\n` +
-          `• **Tagal:** ${doc?.processingDays || 1} Business Day\n\n` +
+          `• **Klasipikasyon (ARTA):** Simple Transaction (${doc?.processingDays || 1} Working Day — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request) | [Tingnan ang Lahat ng Serbisyo](/services)`,
         category: 'services',
         suggestions: ['Paano mag-apply online?', 'Libre ba ang Certificate of Indigency?', 'Requirements sa Certificate of Residency?'],
@@ -408,7 +408,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           `🏢 **Barangay Business Clearance**\n\n` +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
           `• **Bayad:** **${feeStr}**\n` +
-          `• **Tagal:** ${doc?.processingDays || 2} Business Days\n\n` +
+          `• **Klasipikasyon (ARTA):** Complex Transaction (${doc?.processingDays || 2} Working Days — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request) | [Mga Serbisyo](/services)`,
         category: 'services',
         suggestions: ['Requirements sa Barangay Clearance?', 'Where is Barangay Onse located?'],
@@ -430,7 +430,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           lead +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
           `• **Gamit:** Medical/Hospital assistance, Scholarship, DSWD, o PAO legal aid\n` +
-          `• **Tagal:** Same Day / 1 Business Day\n\n` +
+          `• **Klasipikasyon (ARTA):** Simple Transaction (1 Working Day — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request)`,
         category: 'services',
         suggestions: ['Requirements sa Barangay Clearance?', 'Requirements sa First-Time Jobseeker?', 'Paano mag-track ng request?'],
@@ -451,7 +451,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           `🏠 **Certificate of Residency**\n\n` +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
           `• **Bayad:** **${feeStr}**\n` +
-          `• **Tagal:** ${doc?.processingDays || 1} Business Day\n\n` +
+          `• **Klasipikasyon (ARTA):** Simple Transaction (${doc?.processingDays || 1} Working Day — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request)`,
         category: 'services',
         suggestions: ['Requirements sa Barangay Clearance?', 'Libre ba ang Certificate of Indigency?'],
@@ -471,7 +471,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           `💼 **First-Time Jobseeker Certificate (R.A. 11261)**\n\n` +
           `• **Bayad:** **LIBRE (100% Free)** – pati Barangay Clearance para sa unang trabaho\n` +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
-          `• **Tagal:** Same Day / 1 Business Day\n\n` +
+          `• **Klasipikasyon (ARTA):** Simple Transaction (1 Working Day — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request)`,
         category: 'services',
         suggestions: ['Requirements sa Barangay Clearance?', 'SK Programs at Scholarship?'],
@@ -543,7 +543,10 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
       const list = uniqueDocs
         .map((d) => {
           const feeLabel = d.fee === 0 ? '**LIBRE**' : `**₱${d.fee.toFixed(2)}**`;
-          return `• **${d.name}** – ${feeLabel} (${d.processingDays} araw)`;
+          const artaLabel = d.processingDays <= 1 && !d.code.includes('BUSINESS')
+            ? `Simple Transaction (${d.processingDays} Working Day)`
+            : `Complex Transaction (${d.processingDays} Working Days)`;
+          return `• **${d.name}** – ${feeLabel} • ${artaLabel}`;
         })
         .join('\n');
 

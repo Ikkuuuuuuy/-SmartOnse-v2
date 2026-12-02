@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/rbac';
+import { classifyArtaTransaction, parseProcessingDays } from '@/lib/arta';
 
 // GET /api/admin/services - List all services and document rates
 export async function GET() {
@@ -20,13 +21,16 @@ export async function GET() {
 
     const formatted = services.map((s, index) => {
       const code = `SRV-${String(index + 1).padStart(3, '0')}`;
+      const arta = classifyArtaTransaction(s.processingTime, s.title);
       return {
         id: s.id,
         code,
         name: s.title,
         category: s.category,
         fee: s.fee,
-        turnaround: s.processingTime,
+        turnaround: arta.turnaroundDisplay,
+        artaClassification: arta.classification,
+        artaLimit: arta.statutoryLimit,
         requirements: s.requirements,
         status: s.isActive ? 'ACTIVE' : 'INACTIVE',
         monthlyVolume: `${Math.floor(50 + index * 45)} issued / mo`,
@@ -62,6 +66,9 @@ export async function POST(req: Request) {
       );
     }
 
+    const arta = classifyArtaTransaction(turnaround || 'Simple Transaction (1 Working Day)', name);
+    const parsedDays = parseProcessingDays(turnaround || 1);
+
     const count = await prisma.service.count();
     const newService = await prisma.service.create({
       data: {
@@ -69,7 +76,7 @@ export async function POST(req: Request) {
         category: category || 'General Issuance',
         fee: fee ? fee.trim() : 'Free',
         requirements: requirements.trim(),
-        processingTime: turnaround ? turnaround.trim() : '24 Hours',
+        processingTime: turnaround ? turnaround.trim() : arta.turnaroundDisplay,
         description: description ? description.trim() : `Official barangay service for ${name.trim()}`,
         isActive: true,
         order: count + 1,
@@ -79,7 +86,6 @@ export async function POST(req: Request) {
     // Automatically sync into DocumentType catalog so residents can request it immediately
     const cleanDocCode = name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'SERVICE_DOC';
     const parsedFee = (!fee || fee.toLowerCase().includes('free')) ? 0.0 : (parseFloat(fee.replace(/[^0-9.]/g, '')) || 0.0);
-    const parsedDays = (turnaround && turnaround.toLowerCase().includes('2 day')) ? 2 : (turnaround && turnaround.toLowerCase().includes('3 day')) ? 3 : 1;
 
     await prisma.documentType.upsert({
       where: { code: cleanDocCode },
@@ -108,7 +114,9 @@ export async function POST(req: Request) {
       name: newService.title,
       category: newService.category,
       fee: newService.fee,
-      turnaround: newService.processingTime,
+      turnaround: arta.turnaroundDisplay,
+      artaClassification: arta.classification,
+      artaLimit: arta.statutoryLimit,
       requirements: newService.requirements,
       status: newService.isActive ? 'ACTIVE' : 'INACTIVE',
       monthlyVolume: '0 issued / mo',

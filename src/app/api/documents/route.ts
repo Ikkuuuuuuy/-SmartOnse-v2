@@ -7,6 +7,15 @@ import { formatPhDateTime } from '@/lib/ph-time';
 import { createNotification } from '@/lib/notifications';
 import { sendStatusUpdateEmail } from '@/lib/mailer';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
+
 function maskName(name: string): string {
   if (!name) return 'Citizen Applicant';
   const parts = name.trim().split(/\s+/);
@@ -59,26 +68,29 @@ export async function GET(req: Request) {
 
       const isPrivileged = sessionUser && (isAdminUser(sessionUser.role) || sessionUser.id === documentRequest.userId);
 
-      return NextResponse.json({
-        success: true,
-        request: {
-          id: documentRequest.id,
-          trackingNumber: documentRequest.trackingNumber,
-          fullName: isPrivileged ? documentRequest.fullName : maskName(documentRequest.fullName),
-          documentType: documentRequest.documentType.name,
-          documentTypeCode: documentRequest.documentType.code,
-          fee: documentRequest.documentType.fee,
-          purpose: isPrivileged ? documentRequest.purpose : 'Verified Clearance Purpose',
-          address: isPrivileged ? documentRequest.address : 'Barangay Onse, San Juan City',
-          contactNumber: isPrivileged ? documentRequest.contactNumber : maskPhone(documentRequest.contactNumber),
-          email: isPrivileged ? documentRequest.email : maskEmail(documentRequest.email),
-          status: documentRequest.status,
-          remarks: documentRequest.remarks,
-          pickupDate: documentRequest.pickupDate,
-          createdAt: documentRequest.createdAt.toISOString(),
-          updatedAt: documentRequest.updatedAt.toISOString(),
+      return NextResponse.json(
+        {
+          success: true,
+          request: {
+            id: documentRequest.id,
+            trackingNumber: documentRequest.trackingNumber,
+            fullName: isPrivileged ? documentRequest.fullName : maskName(documentRequest.fullName),
+            documentType: documentRequest.documentType.name,
+            documentTypeCode: documentRequest.documentType.code,
+            fee: documentRequest.documentType.fee,
+            purpose: isPrivileged ? documentRequest.purpose : 'Verified Clearance Purpose',
+            address: isPrivileged ? documentRequest.address : 'Barangay Onse, San Juan City',
+            contactNumber: isPrivileged ? documentRequest.contactNumber : maskPhone(documentRequest.contactNumber),
+            email: isPrivileged ? documentRequest.email : maskEmail(documentRequest.email),
+            status: documentRequest.status,
+            remarks: documentRequest.remarks,
+            pickupDate: documentRequest.pickupDate,
+            createdAt: documentRequest.createdAt.toISOString(),
+            updatedAt: documentRequest.updatedAt.toISOString(),
+          },
         },
-      });
+        { headers: NO_CACHE_HEADERS }
+      );
     }
 
     if (userId) {
@@ -90,29 +102,37 @@ export async function GET(req: Request) {
         );
       }
 
+      const whereClause =
+        sessionUser.id === userId && sessionUser.email && sessionUser.email.includes('@')
+          ? { OR: [{ userId }, { email: sessionUser.email }] }
+          : { userId };
+
       const requests = await prisma.documentRequest.findMany({
-        where: { userId },
+        where: whereClause,
         include: { documentType: true },
         orderBy: { createdAt: 'desc' },
       });
 
-      return NextResponse.json({
-        success: true,
-        requests: requests.map((r) => ({
-          id: r.id,
-          trackingNumber: r.trackingNumber,
-          fullName: r.fullName,
-          documentType: r.documentType.name,
-          documentTypeCode: r.documentType.code,
-          fee: r.documentType.fee,
-          purpose: r.purpose,
-          status: r.status,
-          remarks: r.remarks,
-          pickupDate: r.pickupDate,
-          createdAt: r.createdAt.toISOString(),
-          updatedAt: r.updatedAt.toISOString(),
-        })),
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          requests: requests.map((r) => ({
+            id: r.id,
+            trackingNumber: r.trackingNumber,
+            fullName: r.fullName,
+            documentType: r.documentType.name,
+            documentTypeCode: r.documentType.code,
+            fee: r.documentType.fee,
+            purpose: r.purpose,
+            status: r.status,
+            remarks: r.remarks,
+            pickupDate: r.pickupDate,
+            createdAt: r.createdAt.toISOString(),
+            updatedAt: r.updatedAt.toISOString(),
+          })),
+        },
+        { headers: NO_CACHE_HEADERS }
+      );
     }
 
     return NextResponse.json({ error: 'Missing trackingNumber or userId query parameter' }, { status: 400 });
