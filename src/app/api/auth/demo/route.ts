@@ -19,7 +19,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'barangay_captain',
     roleTitle: 'Admin / Captain',
     destination: '/admin',
-    phone: '0917-111-0002',
+    phone: '09171110002',
     address: 'Barangay Hall, Onse, San Juan City',
   },
   captain: {
@@ -28,16 +28,16 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'barangay_captain',
     roleTitle: 'Admin / Captain',
     destination: '/admin',
-    phone: '0917-111-0002',
+    phone: '09171110002',
     address: 'Barangay Hall, Onse, San Juan City',
   },
   super_admin: {
-    name: 'Wayne Superadmin',
+    name: 'System Administrator',
     email: 'superadmin@smartonse.com',
     role: 'super_admin',
     roleTitle: 'Super Admin',
     destination: '/admin',
-    phone: '0917-111-0001',
+    phone: '09171110001',
     address: 'Barangay Onse, San Juan City',
   },
   barangay_captain: {
@@ -46,7 +46,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'barangay_captain',
     roleTitle: 'Admin / Captain',
     destination: '/admin',
-    phone: '0917-111-0002',
+    phone: '09171110002',
     address: 'Barangay Hall, Onse, San Juan City',
   },
   staff: {
@@ -55,7 +55,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'staff',
     roleTitle: 'Desk Staff',
     destination: '/admin/requests',
-    phone: '0917-111-0006',
+    phone: '09171110006',
     address: 'Barangay Hall Desk, Onse, San Juan City',
   },
   kagawad: {
@@ -63,8 +63,8 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     email: 'kagawad@onse.gov.ph',
     role: 'barangay_councilor',
     roleTitle: 'Barangay Kagawad',
-    destination: '/admin/services',
-    phone: '0917-111-0003',
+    destination: '/admin/events',
+    phone: '09171110003',
     address: 'Barangay Onse, San Juan City',
   },
   barangay_councilor: {
@@ -72,8 +72,8 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     email: 'kagawad@onse.gov.ph',
     role: 'barangay_councilor',
     roleTitle: 'Barangay Kagawad',
-    destination: '/admin/services',
-    phone: '0917-111-0003',
+    destination: '/admin/events',
+    phone: '09171110003',
     address: 'Barangay Onse, San Juan City',
   },
   sk: {
@@ -82,7 +82,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'sk_chairperson',
     roleTitle: 'SK Chairman',
     destination: '/sk-programs',
-    phone: '0917-111-0004',
+    phone: '09171110004',
     address: 'SK Hall, Onse, San Juan City',
   },
   sk_chairperson: {
@@ -91,7 +91,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'sk_chairperson',
     roleTitle: 'SK Chairman',
     destination: '/sk-programs',
-    phone: '0917-111-0004',
+    phone: '09171110004',
     address: 'SK Hall, Onse, San Juan City',
   },
   resident: {
@@ -100,7 +100,7 @@ const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     role: 'resident',
     roleTitle: 'Verified Resident',
     destination: '/portal/request',
-    phone: '0917-111-0007',
+    phone: '09171110007',
     address: '3 J V Panganiban, Barangay Onse, San Juan City',
   },
 };

@@ -44,6 +44,17 @@ interface TrackedDocument {
   pickupDate?: string | null;
   createdAt: string;
   updatedAt?: string;
+  processingAt?: string | null;
+  readyAt?: string | null;
+  completedAt?: string | null;
+  rejectedAt?: string | null;
+  auditTrail?: {
+    id: string;
+    action: string;
+    actor: string;
+    details: string;
+    timestamp: string;
+  }[];
 }
 
 function TrackContent() {
@@ -134,7 +145,7 @@ function TrackContent() {
               : item
           )
         );
-        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       }
     } catch {
       if (!options?.silent) {
@@ -165,7 +176,7 @@ function TrackContent() {
           statusMapRef.current[req.trackingNumber] = req.status;
         }
         setUserRequests(incoming);
-        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        setLastSyncedAt(new Date().toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 
         if (options?.autoSelectFirst && !urlCodeParam && incoming.length > 0 && !docDataRef.current) {
           const firstCode = incoming[0].trackingNumber;
@@ -827,6 +838,76 @@ function TrackContent() {
                   <p className={`${docData.status === 'REJECTED' ? 'text-rose-900 dark:text-rose-200 font-semibold' : 'text-slate-600 dark:text-slate-300 italic'} mt-0.5`}>
                     &ldquo;{docData.remarks}&rdquo;
                   </p>
+                </div>
+              )}
+            </div>
+
+            {/* Certificate Audit Trail & Lifecycle Timestamps */}
+            <div className="mx-6 mb-5 p-4 rounded-2xl bg-slate-50 dark:bg-[#080E1A] border border-slate-200/80 dark:border-blue-900/40 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#9C2007] dark:text-rose-400" />
+                  <span>{isFil ? 'Certificate Audit Trail & Timestamps' : 'Certificate Audit Trail & Lifecycle'}</span>
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">Asia/Manila (PHT)</span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200/70 dark:border-blue-900/40">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">1. Received</p>
+                  <p className="text-[11px] font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {formatPhDateTime(docData.createdAt)}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200/70 dark:border-blue-900/40">
+                  <p className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">2. Processing</p>
+                  <p className="text-[11px] font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {docData.processingAt ? formatPhDateTime(docData.processingAt) : '—'}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200/70 dark:border-blue-900/40">
+                  <p className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">3. Ready Pickup</p>
+                  <p className="text-[11px] font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {docData.readyAt ? formatPhDateTime(docData.readyAt) : '—'}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200/70 dark:border-blue-900/40">
+                  <p className="text-[10px] font-bold uppercase text-purple-700 dark:text-purple-400">
+                    4. {docData.status === 'REJECTED' ? 'Rejected' : 'Completed'}
+                  </p>
+                  <p className="text-[11px] font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                    {docData.completedAt
+                      ? formatPhDateTime(docData.completedAt)
+                      : docData.rejectedAt
+                      ? formatPhDateTime(docData.rejectedAt)
+                      : docData.status === 'COMPLETED' || docData.status === 'REJECTED'
+                      ? formatPhDateTime(docData.updatedAt || docData.createdAt)
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              {docData.auditTrail && docData.auditTrail.length > 0 && (
+                <div className="pt-2 border-t border-slate-200/70 dark:border-blue-900/40 space-y-2.5">
+                  {docData.auditTrail.map((log) => (
+                    <div key={log.id} className="flex items-start gap-2.5 text-xs">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                            {log.action.replace(/_/g, ' ')}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {formatPhDateTime(log.timestamp)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-700 dark:text-slate-300">{log.details}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Processed by: <strong className="text-slate-700 dark:text-slate-300">{log.actor}</strong>
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

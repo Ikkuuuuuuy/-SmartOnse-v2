@@ -12,7 +12,7 @@ import {
   Bell, 
   Sun, 
   Moon, 
-  Sparkles, 
+  Monitor, 
   Calendar, 
   HeartPulse, 
   Trophy, 
@@ -122,7 +122,7 @@ function AccessibilityPanel() {
                       : 'bg-slate-100 dark:bg-[#152747] text-slate-700 dark:text-slate-300 hover:bg-slate-200'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Monitor className="w-3.5 h-3.5" />
                   <span>Auto</span>
                 </button>
               </div>
@@ -441,6 +441,13 @@ export default function Navbar() {
                   <div className="font-black text-sm">{user.name}</div>
                   <div className="text-xs text-rose-200">{user.roleTitle}</div>
                 </div>
+                <Link
+                  href="/track"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="w-full block text-center bg-white/20 hover:bg-white/30 text-white py-3 rounded-full text-xs font-black uppercase tracking-widest border border-white/20"
+                >
+                  Track Document
+                </Link>
                 <Link
                   href="/profile"
                   onClick={() => setIsMenuOpen(false)}

@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
+import { canAccessModule } from '@/lib/rbac';
+import { formatPhCompactDateTime } from '@/lib/ph-time';
 
 export async function GET() {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'audit-logs')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }
@@ -56,7 +57,7 @@ export async function GET() {
       details: l.details,
       actor: l.actor,
       ip: l.ip || '127.0.0.1',
-      timestamp: l.timestamp.toISOString().replace('T', ' ').slice(0, 19),
+      timestamp: formatPhCompactDateTime(l.timestamp),
     }));
 
     return NextResponse.json({ success: true, logs: formatted });

@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const isValidPhMobile = /^(09|\+639|639)\d{9}$/.test(cleanPhone);
     if (!isValidPhMobile) {
       return NextResponse.json(
-        { error: 'Please enter a valid Philippine mobile number (e.g. 0917-123-4567).' },
+        { error: 'Please enter a valid Philippine mobile number (e.g. 09171234567 or +63 9171234567).' },
         { status: 400 }
       );
     }

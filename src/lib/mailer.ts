@@ -333,7 +333,7 @@ export async function sendStatusUpdateEmail({
     emailSubject = `[SmartOnse] Update: Rejected ang ${documentType} (#${trackingNumber})`;
   }
 
-  const siteUrl = process.env.NEXTAUTH_URL || 'https://smartonse-v2.vercel.app';
+  const siteUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://smartonse.vercel.app';
   const trackingUrl = `${siteUrl}/track?trackingNumber=${encodeURIComponent(trackingNumber)}`;
 
   const htmlContent = `
@@ -502,7 +502,7 @@ export async function sendStatusUpdateEmail({
               <div style="border-top: 1px dashed #cbd5e1; padding-top: 20px; font-size: 12px; color: #64748b; line-height: 1.6;">
                 <p style="margin: 0 0 4px 0;"><strong>Barangay Onse Hall:</strong> Lt. Artiaga St., Barangay Onse, San Juan City, Metro Manila</p>
                 <p style="margin: 0 0 4px 0;"><strong>Oras ng Tanggapan:</strong> Lunes hanggang Biyernes, 8:00 AM – 5:00 PM</p>
-                <p style="margin: 0;"><strong>Hotline:</strong> (02) 8723-0011 / 0917-888-0011</p>
+                <p style="margin: 0;"><strong>Hotline:</strong> (02) 8723-0011 / 09178880011</p>
               </div>
 
             </td>

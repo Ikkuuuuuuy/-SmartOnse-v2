@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose/jwt/verify';
-import { isAdminUser } from '@/lib/rbac';
+import {
+  isAdminUser,
+  isSkUser,
+  canAccessModule,
+  getModuleKeyForPath,
+  getDefaultDestination,
+} from '@/lib/rbac';
 
 const SESSION_COOKIE_NAME = 'smartonse_session';
 const SECRET_KEY = new TextEncoder().encode(
@@ -43,6 +49,16 @@ export async function middleware(request: NextRequest) {
           )
         );
       }
+
+      const moduleKey = getModuleKeyForPath(pathname);
+      if (moduleKey && !canAccessModule(role, moduleKey)) {
+        return applySecurityHeaders(
+          NextResponse.json(
+            { error: 'Forbidden: Your role does not have access to this module.' },
+            { status: 403 }
+          )
+        );
+      }
     } catch {
       return applySecurityHeaders(
         NextResponse.json(
@@ -68,9 +84,16 @@ export async function middleware(request: NextRequest) {
       const role = payload.role as string | undefined;
 
       if (!isAdminUser(role)) {
-        const forbiddenUrl = new URL('/portal/request', request.url);
+        const target = isSkUser(role) ? '/sk-programs' : '/portal/request';
+        const forbiddenUrl = new URL(target, request.url);
         forbiddenUrl.searchParams.set('unauthorized', 'admin_only');
         return applySecurityHeaders(NextResponse.redirect(forbiddenUrl));
+      }
+
+      const moduleKey = getModuleKeyForPath(pathname);
+      if (moduleKey && !canAccessModule(role, moduleKey)) {
+        const destUrl = new URL(getDefaultDestination(role), request.url);
+        return applySecurityHeaders(NextResponse.redirect(destUrl));
       }
     } catch {
       const loginUrl = new URL('/login', request.url);

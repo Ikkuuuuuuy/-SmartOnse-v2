@@ -28,7 +28,7 @@ export async function GET() {
         category: (isSK ? 'sk' : 'barangay') as 'barangay' | 'sk',
         committee: off.committee || 'Council Member',
         term: off.term || '2023 - 2026',
-        contact: off.contact || '0917-888-0011',
+        contact: off.contact || '09178880011',
         email: `${off.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 10)}@onse.gov.ph`,
         status: 'ACTIVE' as const,
         avatar: off.avatarUrl || '/images/Chairman.webp',
@@ -66,13 +66,13 @@ export async function POST(req: Request) {
     }
 
     // Validate phone number: must be digits (numbers) only, no alphabetic letters
-    let cleanContact = '0917-888-0000';
+    let cleanContact = '09178880000';
     if (contact) {
       const trimmed = contact.trim();
       const digits = trimmed.replace(/\D/g, '');
       if (/[a-zA-Z]/.test(trimmed) || digits.length < 7 || digits.length > 15) {
         return NextResponse.json(
-          { error: 'Contact number must be a valid numeric phone number (e.g., 0917-888-0000). Letters and symbols are not allowed.' },
+          { error: 'Contact number must be a valid numeric phone number (e.g., 09178880000). Letters and symbols are not allowed.' },
           { status: 400 }
         );
       }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { sanitizeMobileInput, isValidPhilippineMobile } from '@/lib/phone';
 import {
   User,
   Mail,
@@ -15,7 +16,6 @@ import {
   ShieldCheck,
   Upload,
   Calendar,
-  Sparkles,
   Smartphone,
   FileBadge,
   Loader2,
@@ -23,10 +23,9 @@ import {
   RefreshCw,
   Info,
   Check,
-  X,
-  GraduationCap
+  X
 } from 'lucide-react';
-import { scanIdentityDocument, SUPPORTED_ID_TYPES, ScanResult } from '@/lib/idScanner';
+import { scanIdentityDocument, ScanResult } from '@/lib/idScanner';
 import RealCaptcha from '@/components/ui/RealCaptcha';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -82,7 +81,7 @@ export default function RegisterPage() {
   const [countdown, setCountdown] = useState(0);
 
   // ID Scanning State
-  const [idType, setIdType] = useState('PHILSYS');
+  const idType = 'VALID_ID';
   const [idImageBase64, setIdImageBase64] = useState<string | null>(null);
   const [idFileName, setIdFileName] = useState('');
   const [idFileSize, setIdFileSize] = useState<number>(0);
@@ -380,7 +379,7 @@ export default function RegisterPage() {
           civilStatus,
           residencyType,
           isHeadOfFamily,
-          familyMembersCount: Number(familyMembersCount) || 1,
+          familyMembersCount: isHeadOfFamily ? (Number(familyMembersCount) || 1) : undefined,
           yearsOfResidency: Number(yearsOfResidency) || 1,
           employmentStatus,
           isRegisteredVoter,
@@ -435,7 +434,7 @@ export default function RegisterPage() {
               </div>
               <div className="space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" /> Instant RBI Auto-Approval
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Instant RBI Auto-Approval
                 </span>
                 <h2 className="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
                   Welcome, Resident of Onse!
@@ -694,8 +693,8 @@ export default function RegisterPage() {
                   type="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0917-123-4567"
+                  onChange={(e) => setPhone(sanitizeMobileInput(e.target.value))}
+                  placeholder="09171234567 or +63 9171234567"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-blue-600 outline-none font-mono"
                 />
               </div>
@@ -793,11 +792,8 @@ export default function RegisterPage() {
             <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-[#11203D] border border-slate-200 dark:border-blue-900/50 space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-blue-900/40 pb-2">
                 <span className="font-black text-slate-800 dark:text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                   Barangay Census &amp; Household Demographics *
-                </span>
-                <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
-                  RBI Census Data
                 </span>
               </div>
 
@@ -831,7 +827,7 @@ export default function RegisterPage() {
                 )}
 
                 {/* Head of the Family Radio / Selector */}
-                <div className="space-y-1">
+                <div className="space-y-2 sm:col-span-2">
                   <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px]">
                     Head of the Family? *
                   </label>
@@ -845,7 +841,7 @@ export default function RegisterPage() {
                           : 'bg-white dark:bg-[#152747] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-blue-900/40'
                       }`}
                     >
-                      Yes (Family Head)
+                      Yes (Head of the Family)
                     </button>
                     <button
                       type="button"
@@ -856,25 +852,31 @@ export default function RegisterPage() {
                           : 'bg-white dark:bg-[#152747] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-blue-900/40'
                       }`}
                     >
-                      No (Member)
+                      No (Family Member)
                     </button>
                   </div>
-                </div>
 
-                {/* Number of Family Members in Household */}
-                <div className="space-y-1">
-                  <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px]">
-                    No. of Family Members in Household *
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={familyMembersCount}
-                    onChange={(e) => setFamilyMembersCount(e.target.value)}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-blue-600 outline-none text-xs font-bold"
-                    placeholder="e.g. 4"
-                  />
+                  {/* Number of Family Members in Household (Only shown when Head of the Family is selected) */}
+                  {isHeadOfFamily && (
+                    <div className="pt-1 space-y-1 animate-in fade-in duration-150">
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[10px]">
+                        No. of Family Members in Household *
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        required
+                        value={familyMembersCount}
+                        onChange={(e) => setFamilyMembersCount(e.target.value)}
+                        className="w-full px-3 py-2 bg-white dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-blue-600 outline-none text-xs font-bold"
+                        placeholder="e.g. 4"
+                      />
+                      <p className="text-[10px] text-slate-400">
+                        Total number of family members under your household (including yourself).
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Voter Status Dropdown */}
@@ -1021,9 +1023,8 @@ export default function RegisterPage() {
                   setError('Please fill out your Last Name, First Name, mobile number, birth date, and residence address.');
                   return;
                 }
-                const rawDigits = phone.replace(/\D/g, '');
-                if (rawDigits.length < 10 || rawDigits.length > 12) {
-                  setError('Please provide a valid Philippine mobile number (e.g., 0917-123-4567).');
+                if (!isValidPhilippineMobile(phone)) {
+                  setError('Please provide a valid Philippine mobile number (e.g., 09171234567 or +63 9171234567).');
                   return;
                 }
                 if (email.trim()) {
@@ -1216,8 +1217,8 @@ export default function RegisterPage() {
                         required
                         disabled={otpVerified}
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="0917-123-4567"
+                        onChange={(e) => setPhone(sanitizeMobileInput(e.target.value))}
+                        placeholder="09171234567 or +63 9171234567"
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-[#9C2007] outline-none disabled:opacity-75 font-mono"
                       />
                     </div>
@@ -1332,52 +1333,14 @@ export default function RegisterPage() {
               </span>
             </div>
 
-            <div className="space-y-1">
-              <label className="block font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Select ID Type *
-              </label>
-              <select
-                value={idType}
-                onChange={(e) => {
-                  const nextIdType = e.target.value;
-                  setIdType(nextIdType);
-                  if (idImageBase64) {
-                    // Re-run scanner with updated ID type & cached OCR text
-                    const res = scanIdentityDocument({
-                      fullName: name,
-                      firstName: firstName.trim(),
-                      middleName: middleName.trim(),
-                      lastName: lastName.trim(),
-                      birthDate,
-                      gender,
-                      address,
-                      residencyType,
-                      idType: nextIdType,
-                      imageBase64: idImageBase64,
-                      imageDimensions: idDimensions,
-                      fileName: idFileName,
-                      fileSize: idFileSize,
-                      ocrText: lastOcrText,
-                    });
-                    setScanResult(res);
-                  }
-                }}
-                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-blue-600 outline-none cursor-pointer"
-              >
-                {Object.entries(SUPPORTED_ID_TYPES).map(([key, item]) => (
-                  <option key={key} value={key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              {idType === 'STUDENT_ID' && (
-                <div className="p-2.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-xl text-[11px] text-blue-700 dark:text-blue-300 flex items-center gap-2">
-                  <GraduationCap className="w-4 h-4 shrink-0 text-blue-600" />
-                  <span>
-                    <strong>R.A. 11261 Compliant:</strong> School, College, and University IDs are accepted for students and first-time jobseekers.
-                  </span>
-                </div>
-              )}
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 rounded-xl text-[11px] text-blue-800 dark:text-blue-200 flex items-start gap-2.5">
+              <FileBadge className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
+              <div>
+                <strong className="uppercase tracking-wider block text-[10px]">Valid Government, School, or Photo ID *</strong>
+                <span>
+                  Upload any clear valid photo ID (e.g., PhilSys National ID, Driver&apos;s License, Passport, UMID/SSS, Voter&apos;s ID, Postal ID, PRC, Senior/PWD, or School ID).
+                </span>
+              </div>
             </div>
 
             {/* Drag & Drop / Upload Area */}
@@ -1603,8 +1566,8 @@ export default function RegisterPage() {
                   required
                   disabled={otpVerified}
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0917-123-4567"
+                  onChange={(e) => setPhone(sanitizeMobileInput(e.target.value))}
+                  placeholder="09171234567 or +63 9171234567"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-xl focus:ring-1 focus:ring-[#9C2007] outline-none disabled:opacity-80 font-mono"
                 />
               </div>

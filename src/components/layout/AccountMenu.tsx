@@ -21,8 +21,7 @@ import {
   Mail,
   Phone,
   Building2,
-  Calendar,
-  Sparkles
+  Calendar
 } from 'lucide-react';
 
 export default function AccountMenu() {
@@ -38,12 +37,12 @@ export default function AccountMenu() {
     captain: { label: 'Barangay Captain / Admin', icon: <Crown className="w-4 h-4 text-[#9C2007]" />, color: 'text-[#9C2007]', bg: 'bg-rose-50', dest: '/admin' },
     super_admin: { label: 'Super Admin / Captain', icon: <Crown className="w-4 h-4 text-[#9C2007]" />, color: 'text-[#9C2007]', bg: 'bg-rose-50', dest: '/admin' },
     barangay_captain: { label: 'Barangay Captain / Admin', icon: <Crown className="w-4 h-4 text-[#9C2007]" />, color: 'text-[#9C2007]', bg: 'bg-rose-50', dest: '/admin' },
-    barangay_councilor: { label: 'Barangay Kagawad', icon: <Award className="w-4 h-4 text-blue-600" />, color: 'text-blue-700', bg: 'bg-blue-50', dest: '/admin' },
-    sk_chairperson: { label: 'SK Chairperson', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/admin' },
-    sk_councilor: { label: 'SK Kagawad', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/admin' },
-    staff: { label: 'Desk & Document Staff', icon: <FileText className="w-4 h-4 text-amber-600" />, color: 'text-amber-700', bg: 'bg-amber-50', dest: '/admin' },
-    kagawad: { label: 'Barangay Kagawad', icon: <Award className="w-4 h-4 text-blue-600" />, color: 'text-blue-700', bg: 'bg-blue-50', dest: '/admin' },
-    sk: { label: 'SK Chairman / Youth Leader', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/admin' },
+    barangay_councilor: { label: 'Barangay Kagawad', icon: <Award className="w-4 h-4 text-blue-600" />, color: 'text-blue-700', bg: 'bg-blue-50', dest: '/admin/events' },
+    sk_chairperson: { label: 'SK Chairperson', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/sk-programs' },
+    sk_councilor: { label: 'SK Kagawad', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/sk-programs' },
+    staff: { label: 'Desk & Document Staff', icon: <FileText className="w-4 h-4 text-amber-600" />, color: 'text-amber-700', bg: 'bg-amber-50', dest: '/admin/requests' },
+    kagawad: { label: 'Barangay Kagawad', icon: <Award className="w-4 h-4 text-blue-600" />, color: 'text-blue-700', bg: 'bg-blue-50', dest: '/admin/events' },
+    sk: { label: 'SK Chairman / Youth Leader', icon: <Users className="w-4 h-4 text-purple-600" />, color: 'text-purple-700', bg: 'bg-purple-50', dest: '/sk-programs' },
     resident: { label: 'Verified Resident', icon: <UserCheck className="w-4 h-4 text-emerald-600" />, color: 'text-emerald-700', bg: 'bg-emerald-50', dest: '/portal/request' },
   };
 
@@ -114,8 +113,13 @@ export default function AccountMenu() {
           className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white pl-2 pr-3 py-1.5 rounded-full transition-all cursor-pointer shadow-md"
         >
           <div className="relative">
-            <div className="w-8 h-8 rounded-full bg-[#9C2007] border border-white/30 text-white flex items-center justify-center font-black text-xs shadow-inner">
-              {user.name.charAt(0)}
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#9C2007] border border-white/30 text-white flex items-center justify-center font-black text-xs shadow-inner">
+              {user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+              ) : (
+                user.name.charAt(0)
+              )}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 border-2 border-[#800000] rounded-full" />
           </div>
@@ -141,8 +145,13 @@ export default function AccountMenu() {
               {/* Account Header */}
               <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-blue-900/50">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9C2007] to-rose-900 text-white flex items-center justify-center font-black text-lg shadow-md shadow-red-900/20">
-                    {user.name.charAt(0)}
+                  <div className="w-12 h-12 rounded-2xl overflow-hidden bg-gradient-to-br from-[#9C2007] to-rose-900 text-white flex items-center justify-center font-black text-lg shadow-md shadow-red-900/20 shrink-0">
+                    {user.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+                    ) : (
+                      user.name.charAt(0)
+                    )}
                   </div>
                   <div>
                     <h4 className="font-black text-slate-900 dark:text-white text-sm leading-tight flex items-center gap-1.5">
@@ -173,6 +182,20 @@ export default function AccountMenu() {
                   <ExternalLink className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
+                {!isResident && (
+                  <Link
+                    href="/track"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#152747] hover:bg-slate-100 dark:hover:bg-[#1C335C] text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[#9C2007] dark:text-rose-400" />
+                      <span>Track Document</span>
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                  </Link>
+                )}
+
                 <Link
                   href="/profile"
                   onClick={() => setIsDropdownOpen(false)}
@@ -189,7 +212,7 @@ export default function AccountMenu() {
               {/* Quick Switch Demo Account */}
               <div className="pt-2 border-t border-slate-100 dark:border-blue-900/50">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1 mb-2">
-                  <Sparkles className="w-3 h-3 text-[#9C2007]" />
+                  <Users className="w-3 h-3 text-[#9C2007]" />
                   Switch Role / Persona:
                 </span>
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
@@ -206,10 +229,10 @@ export default function AccountMenu() {
                     📋 Staff Sorio
                   </button>
                   <button
-                    onClick={() => switchRole('kagawad', 'Hon. Danilo Florano', 'kagawad@onse.gov.ph', '/admin/services', 'Kagawad')}
+                    onClick={() => switchRole('sk', 'Hon. John Michael Permato', 'sk@onse.gov.ph', '/sk-programs', 'SK Chairman')}
                     className="p-2 rounded-xl border border-slate-200 dark:border-blue-900/60 hover:border-[#9C2007] bg-slate-50 dark:bg-[#152747]/60 hover:bg-rose-50/50 text-left transition text-[11px] font-bold text-slate-700 dark:text-slate-200"
                   >
-                    🎖️ Kagawad Florano
+                    ⚡ SK Chairman
                   </button>
                   <button
                     onClick={() => switchRole('resident', 'Juan Dela Cruz', 'juan@onse.ph', '/portal/request', 'Verified Resident')}
@@ -249,8 +272,13 @@ export default function AccountMenu() {
 
             {/* Profile Header */}
             <div className="text-center space-y-2">
-              <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-[#9C2007] to-rose-900 text-white flex items-center justify-center text-3xl font-black mx-auto shadow-xl shadow-red-900/20">
-                {user.name.charAt(0)}
+              <div className="w-20 h-20 rounded-3xl overflow-hidden bg-gradient-to-tr from-[#9C2007] to-rose-900 text-white flex items-center justify-center text-3xl font-black mx-auto shadow-xl shadow-red-900/20">
+                {user.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+                ) : (
+                  user.name.charAt(0)
+                )}
               </div>
               <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
                 {user.name}

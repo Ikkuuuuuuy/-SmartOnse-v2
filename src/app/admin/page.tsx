@@ -33,6 +33,7 @@ import {
 import TablePagination from '@/components/ui/TablePagination';
 import TableSortHeader from '@/components/ui/TableSortHeader';
 import DashboardCharts, { AnalyticsData } from '@/components/admin/DashboardCharts';
+import { subscribeDocSync } from '@/lib/realtimeSync';
 
 type TimeframeMode = 'day' | 'week' | 'month' | 'quarter' | 'year' | 'all' | 'custom';
 
@@ -94,19 +95,14 @@ export default function AdminDashboardPage() {
   // Dynamic KPI calculations from live data (automatically reflects filtered period)
   const totalRequestsCount = analyticsData?.summary.totalRequests ?? clearances.length;
 
+  // Live operational queue counts across all dates so active PENDING / READY requests are always visible
   const pendingCount = useMemo(() => {
-    if (analyticsData?.summary.pendingCount !== undefined) {
-      return analyticsData.summary.pendingCount + (analyticsData.summary.processingCount || 0);
-    }
-    return clearances.filter((r) => r.status === 'PENDING' || r.status === 'PENDING_REVIEW' || r.status === 'PROCESSING').length;
-  }, [clearances, analyticsData]);
+    return clearances.filter((r) => r.status === 'PENDING' || r.status === 'PENDING_REVIEW').length;
+  }, [clearances]);
 
   const readyCount = useMemo(() => {
-    if (analyticsData?.summary.readyCount !== undefined) {
-      return analyticsData.summary.readyCount;
-    }
     return clearances.filter((r) => r.status === 'READY_FOR_PICKUP').length;
-  }, [clearances, analyticsData]);
+  }, [clearances]);
 
   const completedCount = useMemo(() => {
     if (analyticsData?.summary.completedCount !== undefined) {
@@ -152,6 +148,27 @@ export default function AdminDashboardPage() {
     return `/admin/reports/breakdown?${params.toString()}`;
   };
 
+  const buildReportsHref = () => {
+    const params = new URLSearchParams();
+    params.set('tab', 'performance');
+    params.set('timeframe', timeframeMode);
+    if (timeframeMode === 'custom') {
+      params.set('startDate', customStartDate);
+      params.set('endDate', customEndDate);
+    } else if (timeframeMode === 'day' || timeframeMode === 'week') {
+      params.set('day', selectedDay);
+    } else if (timeframeMode === 'month') {
+      params.set('year', String(selectedYear));
+      params.set('month', String(selectedMonth));
+    } else if (timeframeMode === 'quarter') {
+      params.set('year', String(selectedYear));
+      params.set('quarter', String(selectedQuarter));
+    } else if (timeframeMode === 'year') {
+      params.set('year', String(selectedYear));
+    }
+    return `/admin/reports?${params.toString()}`;
+  };
+
   const kpiCards = useMemo(() => [
     {
       label: 'Total Requests Gathered',
@@ -174,20 +191,20 @@ export default function AdminDashboardPage() {
     {
       label: 'Pending Applications',
       value: `${pendingCount} ${pendingCount === 1 ? 'Request' : 'Requests'}`,
-      subtext: 'Awaiting desk officer review',
+      subtext: 'Live queue • Awaiting desk officer review',
       badge: 'Queue',
       badgeColor: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
       color: 'text-amber-600 dark:text-amber-400',
-      href: buildDashboardBreakdownHref('pending'),
+      href: '/admin/requests?status=PENDING',
     },
     {
       label: 'Ready for Pickup',
       value: `${readyCount} ${readyCount === 1 ? 'Certificate' : 'Certificates'}`,
-      subtext: 'Printed & sealed at Window 2',
+      subtext: 'Live queue • Printed & sealed at Window 2',
       badge: 'Release',
       badgeColor: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400',
       color: 'text-blue-600 dark:text-blue-400',
-      href: buildDashboardBreakdownHref('ready'),
+      href: '/admin/requests?status=READY_FOR_PICKUP',
     },
     {
       label: 'Verified Residents',
@@ -297,6 +314,17 @@ export default function AdminDashboardPage() {
       }
     };
     fetchLatest();
+
+    const syncDashboard = () => {
+      fetchLatest();
+      fetchAnalyticsData();
+    };
+    const unsubscribe = subscribeDocSync(syncDashboard);
+    window.addEventListener('focus', syncDashboard);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', syncDashboard);
+    };
   }, []);
 
   const [citizens, setCitizens] = useState<any[]>([]);
@@ -434,7 +462,7 @@ export default function AdminDashboardPage() {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/admin/reports"
+              href={buildReportsHref()}
               className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-[#0E1B33] dark:hover:bg-[#152747] text-slate-800 dark:text-slate-100 rounded-2xl font-black text-xs uppercase tracking-wider transition border border-slate-200 dark:border-blue-900/40 cursor-pointer"
             >
               <TrendingUp className="w-4 h-4 text-[#9C2007] dark:text-rose-400" />
@@ -445,7 +473,7 @@ export default function AdminDashboardPage() {
               href="/admin/requests"
               className="flex items-center gap-2 px-4 py-2.5 bg-[#9C2007] hover:bg-[#8B1A05] text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-md shadow-red-900/20 transition cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
+              <FileText className="w-4 h-4" />
               <span>Certificate Queue ({clearances.length})</span>
             </Link>
           </div>
@@ -1106,7 +1134,7 @@ export default function AdminDashboardPage() {
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <Link
-                            href={`/admin/requests?search=${encodeURIComponent(row.id)}`}
+                            href={`/admin/requests?view=${encodeURIComponent(row.id)}`}
                             className="px-2.5 py-1 bg-slate-100 dark:bg-[#0E1B33] hover:bg-[#9C2007] dark:hover:bg-[#9C2007] text-slate-800 dark:text-slate-200 hover:text-white rounded-lg font-bold text-[11px] transition inline-flex items-center gap-1 border border-transparent dark:border-blue-900/40"
                             title="Review and process request in queue"
                           >

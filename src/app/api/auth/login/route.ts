@@ -5,11 +5,12 @@ import { normalizeRole } from '@/lib/rbac';
 import { comparePassword, createSessionToken, createMfaToken, createTrustedDeviceToken, isTrustedDevice, hashPassword, SESSION_COOKIE_NAME, DEVICE_COOKIE_NAME } from '@/lib/auth';
 import { sendOtpEmail } from '@/lib/email';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { formatMobileNoHyphens } from '@/lib/phone';
 
 const ROLE_DESTINATIONS: Record<string, string> = {
   super_admin: '/admin',
   barangay_captain: '/admin',
-  barangay_councilor: '/admin/services',
+  barangay_councilor: '/admin/events',
   sk_chairperson: '/sk-programs',
   sk_councilor: '/sk-programs',
   staff: '/admin/requests',
@@ -193,11 +194,13 @@ export async function POST(req: Request) {
     const roleTitle = ROLE_TITLES[role] || 'Citizen';
     const userIdentifier = user.email || user.phone || 'Resident';
 
+    const cleanUserPhone = formatMobileNoHyphens(user.phone) || undefined;
+
     const sessionPayload = {
       id: user.id,
       name: user.name,
       email: userIdentifier,
-      phone: user.phone || undefined,
+      phone: cleanUserPhone,
       role,
       roleTitle,
       destination: isUserVerified ? destination : '/',
@@ -212,7 +215,7 @@ export async function POST(req: Request) {
         ...sessionPayload,
         isVerified: isUserVerified,
         avatarUrl: user.avatarUrl || null,
-        phone: user.phone || null,
+        phone: cleanUserPhone || null,
         address: user.address || null,
       },
     });

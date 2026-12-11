@@ -7,7 +7,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 const ROLE_DESTINATIONS: Record<string, string> = {
   super_admin: '/admin',
   barangay_captain: '/admin',
-  barangay_councilor: '/admin/services',
+  barangay_councilor: '/admin/events',
   sk_chairperson: '/sk-programs',
   sk_councilor: '/sk-programs',
   staff: '/admin/requests',

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
+import { canAccessModule } from '@/lib/rbac';
 import { sendStatusUpdateEmail } from '@/lib/mailer';
 import { calculatePickupDeadline } from '@/lib/tracking';
 import { formatPhCompactDateTime } from '@/lib/ph-time';
@@ -14,7 +14,7 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'requests')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }
@@ -22,6 +22,32 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
+    const auditFor = searchParams.get('auditFor');
+    if (auditFor) {
+      const logs = await prisma.auditLog.findMany({
+        where: {
+          details: { contains: auditFor },
+        },
+        orderBy: { timestamp: 'asc' },
+        take: 50,
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          logs: logs.map((l) => ({
+            id: l.id,
+            action: l.action,
+            actor: l.actor,
+            details: l.details,
+            ip: l.ip || '127.0.0.1',
+            timestamp: formatPhCompactDateTime(l.timestamp),
+          })),
+        },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate' } }
+      );
+    }
+
     const statusFilter = searchParams.get('status');
     const sortParam = searchParams.get('sort');
     const sortOrder = sortParam === 'desc' ? 'desc' : 'asc'; // Default: FIFO (First-In, First-Out)
@@ -52,6 +78,10 @@ export async function GET(req: Request) {
 
     const formattedRequests = requests.map((r) => {
       const dateStr = formatPhCompactDateTime(r.createdAt);
+      const finishedDate =
+        r.completedAt ||
+        r.rejectedAt ||
+        (r.status === 'COMPLETED' || r.status === 'REJECTED' ? r.updatedAt : null);
 
       return {
         id: r.id,
@@ -60,6 +90,7 @@ export async function GET(req: Request) {
         fullName: r.fullName,
         documentType: r.documentType.name,
         documentTypeCode: r.documentType.code,
+        processingDays: r.documentType.processingDays,
         fee: r.documentType.fee,
         status: r.status,
         purpose: r.purpose,
@@ -69,6 +100,12 @@ export async function GET(req: Request) {
         remarks: r.remarks,
         pickupDate: r.pickupDate ? r.pickupDate.toISOString() : null,
         createdAt: dateStr,
+        createdAtIso: r.createdAt.toISOString(),
+        processingAt: r.processingAt ? formatPhCompactDateTime(r.processingAt) : null,
+        readyAt: r.readyAt ? formatPhCompactDateTime(r.readyAt) : null,
+        completedAt: r.completedAt ? formatPhCompactDateTime(r.completedAt) : null,
+        rejectedAt: r.rejectedAt ? formatPhCompactDateTime(r.rejectedAt) : null,
+        finishedAt: finishedDate ? formatPhCompactDateTime(finishedDate) : null,
       };
     });
 
@@ -93,7 +130,7 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'requests')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }
@@ -110,8 +147,18 @@ export async function PATCH(req: Request) {
     const updateData: Record<string, unknown> = {};
     if (status) {
       updateData.status = status;
-      if (status === 'READY_FOR_PICKUP' && !pickupDate) {
-        updateData.pickupDate = calculatePickupDeadline(new Date(), 5);
+      const now = new Date();
+      if (status === 'PROCESSING') {
+        updateData.processingAt = now;
+      } else if (status === 'READY_FOR_PICKUP') {
+        updateData.readyAt = now;
+        if (!pickupDate) {
+          updateData.pickupDate = calculatePickupDeadline(now, 5);
+        }
+      } else if (status === 'COMPLETED') {
+        updateData.completedAt = now;
+      } else if (status === 'REJECTED') {
+        updateData.rejectedAt = now;
       }
     }
     if (remarks !== undefined) updateData.remarks = remarks;
@@ -193,6 +240,15 @@ export async function PATCH(req: Request) {
         status: updated.status,
         remarks: updated.remarks,
         pickupDate: updated.pickupDate,
+        processingAt: updated.processingAt ? formatPhCompactDateTime(updated.processingAt) : null,
+        readyAt: updated.readyAt ? formatPhCompactDateTime(updated.readyAt) : null,
+        completedAt: updated.completedAt ? formatPhCompactDateTime(updated.completedAt) : null,
+        rejectedAt: updated.rejectedAt ? formatPhCompactDateTime(updated.rejectedAt) : null,
+        finishedAt: updated.completedAt
+          ? formatPhCompactDateTime(updated.completedAt)
+          : updated.rejectedAt
+          ? formatPhCompactDateTime(updated.rejectedAt)
+          : null,
       },
     });
   } catch (err: unknown) {
@@ -205,7 +261,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'requests')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }

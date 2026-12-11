@@ -1,26 +1,33 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  FileText, 
-  Printer, 
-  CheckCircle2, 
-  Search, 
-  X, 
-  QrCode, 
-  Filter, 
-  RefreshCw, 
-  Trash2, 
+import {
+  FileText,
+  Printer,
+  CheckCircle2,
+  Search,
+  X,
+  QrCode,
+  Filter,
+  RefreshCw,
+  Trash2,
   Clock,
   AlertTriangle,
   XCircle,
   MessageSquare,
-  MoreVertical
+  MoreVertical,
+  History,
+  ShieldAlert,
+  BellRing,
+  Eye,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 import TablePagination from '@/components/ui/TablePagination';
 import TableSortHeader from '@/components/ui/TableSortHeader';
 import QRCodeImage from '@/components/ui/QRCodeImage';
 import { broadcastDocSync, subscribeDocSync } from '@/lib/realtimeSync';
+import { evaluateArtaSla } from '@/lib/arta';
 
 export interface ClearanceRequest {
   id: string;
@@ -28,14 +35,30 @@ export interface ClearanceRequest {
   userId?: string | null;
   fullName: string;
   documentType: string;
+  processingDays?: number;
   fee: number;
   status: 'PENDING' | 'PROCESSING' | 'READY_FOR_PICKUP' | 'COMPLETED' | 'REJECTED';
   purpose: string;
   address: string;
   contactNumber: string;
   createdAt: string;
+  createdAtIso?: string;
+  processingAt?: string | null;
+  readyAt?: string | null;
+  completedAt?: string | null;
+  rejectedAt?: string | null;
+  finishedAt?: string | null;
   remarks?: string | null;
   pickupDate?: string | null;
+}
+
+interface CertificateAuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  details: string;
+  ip: string;
+  timestamp: string;
 }
 
 const PRESET_REJECTION_REASONS = [
@@ -59,7 +82,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'PENDING',
     purpose: 'Opening Bank Account',
     address: '88 Onse Compound, San Juan City',
-    contactNumber: '0918-345-6789',
+    contactNumber: '09183456789',
     createdAt: '2026-08-28 14:30',
   },
   {
@@ -71,7 +94,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'PROCESSING',
     purpose: 'Medical and Hospital Assistance',
     address: '45 Blumentritt St., Barangay Onse, San Juan City',
-    contactNumber: '0917-234-5678',
+    contactNumber: '09172345678',
     createdAt: '2026-08-27 11:15',
   },
   {
@@ -83,7 +106,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'READY_FOR_PICKUP',
     purpose: 'Local Employment Application',
     address: '124 Gomez St., Barangay Onse, San Juan City',
-    contactNumber: '0917-123-4567',
+    contactNumber: '09171234567',
     createdAt: '2026-08-27 09:40',
   },
   {
@@ -95,7 +118,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'BPO Job Application (R.A. 11261)',
     address: '55 A. Luna St., Barangay Onse',
-    contactNumber: '0920-111-9988',
+    contactNumber: '09201119988',
     createdAt: '2026-08-26 16:20',
   },
   {
@@ -107,7 +130,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'READY_FOR_PICKUP',
     purpose: 'Bakery Business Permit Renewal',
     address: '12 N. Domingo St., Barangay Onse',
-    contactNumber: '0919-444-5566',
+    contactNumber: '09194445566',
     createdAt: '2026-08-26 13:05',
   },
   {
@@ -119,7 +142,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'PROCESSING',
     purpose: 'Philippine Passport Renewal',
     address: '204 F. Manalo St., Barangay Onse',
-    contactNumber: '0915-333-7711',
+    contactNumber: '09153337711',
     createdAt: '2026-08-25 15:45',
   },
   {
@@ -131,7 +154,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'READY_FOR_PICKUP',
     purpose: 'DSWD AICS Financial Assistance',
     address: '77 Lt. Artiaga St., Barangay Onse',
-    contactNumber: '0916-222-8844',
+    contactNumber: '09162228844',
     createdAt: '2026-08-25 10:10',
   },
   {
@@ -143,7 +166,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'School Scholarship Requirement',
     address: '109 Gomez St., Barangay Onse',
-    contactNumber: '0922-333-4455',
+    contactNumber: '09223334455',
     createdAt: '2026-08-24 14:15',
   },
   {
@@ -155,7 +178,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Entry Level IT Trainee (R.A. 11261)',
     address: '109 Gomez St., Barangay Onse',
-    contactNumber: '0922-333-4456',
+    contactNumber: '09223334456',
     createdAt: '2026-08-24 11:20',
   },
   {
@@ -167,7 +190,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'PENDING',
     purpose: 'Postal ID Application',
     address: '33 J.V. Panganiban St., Barangay Onse',
-    contactNumber: '0917-555-6677',
+    contactNumber: '09175556677',
     createdAt: '2026-08-23 16:50',
   },
   {
@@ -179,7 +202,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'PROCESSING',
     purpose: 'TIN ID Registration',
     address: '15 Onse Compound, San Juan City',
-    contactNumber: '0918-666-7788',
+    contactNumber: '09186667788',
     createdAt: '2026-08-23 10:35',
   },
   {
@@ -192,7 +215,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     remarks: 'Lacked DTI Business Name Registration and Commercial Lease Contract proof.',
     purpose: 'Commercial Space Sublease Permit',
     address: '60 Blumentritt St., Barangay Onse',
-    contactNumber: '0919-777-8899',
+    contactNumber: '09197778899',
     createdAt: '2026-08-22 17:00',
   },
   {
@@ -204,7 +227,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Senior Citizen OSCA Registration',
     address: '60 Blumentritt St., Barangay Onse',
-    contactNumber: '0920-888-9900',
+    contactNumber: '09208889900',
     createdAt: '2026-08-22 13:40',
   },
   {
@@ -216,7 +239,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Legal Affidavit of Guardianship',
     address: '18 N. Domingo St., Barangay Onse',
-    contactNumber: '0917-999-0011',
+    contactNumber: '09179990011',
     createdAt: '2026-08-21 09:15',
   },
   {
@@ -228,7 +251,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Jewelry & Gem Trading Shop',
     address: '22 Lt. Artiaga St., Barangay Onse',
-    contactNumber: '0918-111-2233',
+    contactNumber: '09181112233',
     createdAt: '2026-08-20 15:25',
   },
   // --- Page 2 items ---
@@ -241,7 +264,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Hospital Confinement Medical Waiver',
     address: '92 A. Luna St., Barangay Onse',
-    contactNumber: '0919-222-3344',
+    contactNumber: '09192223344',
     createdAt: '2026-08-19 14:10',
   },
   {
@@ -253,7 +276,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Nursing Attendant Trainee (R.A. 11261)',
     address: '41 Gomez St., Barangay Onse',
-    contactNumber: '0920-333-4455',
+    contactNumber: '09203334455',
     createdAt: '2026-08-18 11:30',
   },
   {
@@ -265,7 +288,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Property Ownership Verification Documentation',
     address: '41 Gomez St., Barangay Onse',
-    contactNumber: '0921-444-5566',
+    contactNumber: '09214445566',
     createdAt: '2026-08-17 16:45',
   },
   {
@@ -277,7 +300,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Dialysis Treatment Subsidy',
     address: '41 Gomez St., Barangay Onse',
-    contactNumber: '0922-555-6677',
+    contactNumber: '09225556677',
     createdAt: '2026-08-16 10:00',
   },
   {
@@ -289,7 +312,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Driver License Application (LTO)',
     address: '112 F. Manalo St., Barangay Onse',
-    contactNumber: '0923-666-7788',
+    contactNumber: '09236667788',
     createdAt: '2026-08-15 15:10',
   },
   {
@@ -301,7 +324,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'Civil Service Examination Requirement',
     address: '78 J.V. Panganiban St., Barangay Onse',
-    contactNumber: '0924-777-8899',
+    contactNumber: '09247778899',
     createdAt: '2026-08-14 09:25',
   },
   {
@@ -313,7 +336,7 @@ const DEPRECATED_MOCK_REQUESTS: ClearanceRequest[] = [
     status: 'COMPLETED',
     purpose: 'NBI Clearance Renewal Supporting Doc',
     address: '5 Blumentritt St., Barangay Onse',
-    contactNumber: '0925-888-9900',
+    contactNumber: '09258889900',
     createdAt: '2026-08-13 14:00',
   },
 ];
@@ -338,6 +361,16 @@ export default function AdminRequestsPage() {
 
   // Row Action Dropdown Menu State
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+
+  // ARTA Warning Pop-up State
+  const [showArtaPopup, setShowArtaPopup] = useState(false);
+  const [artaPopupDismissed, setArtaPopupDismissed] = useState(false);
+
+  // Certificate Detail View State (Replaces table when viewing a single request)
+  const [viewDetailRequest, setViewDetailRequest] = useState<ClearanceRequest | null>(null);
+  const [pendingViewCode, setPendingViewCode] = useState<string | null>(null);
+  const [auditLogs, setAuditLogs] = useState<CertificateAuditEntry[]>([]);
+  const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -370,8 +403,10 @@ export default function AdminRequestsPage() {
       const params = new URLSearchParams(window.location.search);
       const search = params.get('search');
       const status = params.get('status');
+      const viewCode = params.get('view');
       if (search) setSearchTerm(search);
       if (status) setStatusFilter(status);
+      if (viewCode) setPendingViewCode(viewCode);
     }
 
     // Real-time auto-sync of admin request queue (5s visible polling + BroadcastChannel + focus)
@@ -420,6 +455,26 @@ export default function AdminRequestsPage() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
+        const resData = await res.json().catch(() => null);
+        if (resData?.request) {
+          const patchFields = {
+            status: resData.request.status,
+            remarks: resData.request.remarks,
+            pickupDate: resData.request.pickupDate,
+            processingAt: resData.request.processingAt,
+            readyAt: resData.request.readyAt,
+            completedAt: resData.request.completedAt,
+            rejectedAt: resData.request.rejectedAt,
+            finishedAt: resData.request.finishedAt,
+          };
+          setRequests((prev) =>
+            prev.map((r) => (r.id === id ? { ...r, ...patchFields } : r))
+          );
+          if (viewDetailRequest && viewDetailRequest.id === id) {
+            setViewDetailRequest((prev) => (prev ? { ...prev, ...patchFields } : null));
+            fetchAuditLogsFor(target?.trackingNumber || viewDetailRequest.trackingNumber);
+          }
+        }
         // Notify all open resident /track tabs and notification bells in real time
         broadcastDocSync({
           type: 'STATUS_UPDATED',
@@ -648,7 +703,7 @@ export default function AdminRequestsPage() {
 
               <div class="sig-row">
                 <div class="sig-block">
-                  <div class="sig-script">Roberto Alba</div>
+                  <div style="height: 36px;"></div>
                   <div class="sig-name">ROBERTO B. ALBA</div>
                   <div class="sig-role">Punong Barangay</div>
                   <div class="sig-role">Barangay Onse SJMM</div>
@@ -707,8 +762,64 @@ export default function AdminRequestsPage() {
     setCurrentPage(1);
   };
 
-  // Filtering + Sorting (FIFO default for createdAt)
+  const urgentArtaRequests = useMemo(() => {
+    return requests
+      .map((r) => ({
+        request: r,
+        sla: evaluateArtaSla({
+          createdAt: r.createdAtIso || r.createdAt,
+          status: r.status,
+          processingDays: r.processingDays,
+        }),
+      }))
+      .filter((item) => item.sla.isUrgent);
+  }, [requests]);
+
+  useEffect(() => {
+    if (!isLoading && urgentArtaRequests.length > 0 && !artaPopupDismissed) {
+      setShowArtaPopup(true);
+    }
+  }, [isLoading, urgentArtaRequests.length, artaPopupDismissed]);
+
+  const fetchAuditLogsFor = async (trackingNumber: string) => {
+    setLoadingAuditLogs(true);
+    try {
+      const res = await fetch(`/api/admin/requests?auditFor=${encodeURIComponent(trackingNumber)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.logs)) {
+        setAuditLogs(data.logs);
+      }
+    } catch {
+      // Ignore transient network error
+    } finally {
+      setLoadingAuditLogs(false);
+    }
+  };
+
+  const openRequestDetailView = (req: ClearanceRequest) => {
+    setViewDetailRequest(req);
+    setAuditLogs([]);
+    fetchAuditLogsFor(req.trackingNumber);
+  };
+
+  useEffect(() => {
+    if (pendingViewCode && requests.length > 0) {
+      const matched = requests.find(
+        (r) => r.trackingNumber.toLowerCase() === pendingViewCode.toLowerCase() || r.id === pendingViewCode
+      );
+      if (matched) {
+        openRequestDetailView(matched);
+        setPendingViewCode(null);
+      }
+    }
+  }, [pendingViewCode, requests]);
+
+  // Filtering + Sorting (Active queue oldest-first on top; Completed/Rejected archived at bottom)
   const processedRequests = useMemo(() => {
+    const isFinished = (status: string) => status === 'COMPLETED' || status === 'REJECTED';
+
     return requests
       .filter((r) => {
         const matchesStatus = statusFilter === 'ALL' || r.status === statusFilter;
@@ -723,8 +834,12 @@ export default function AdminRequestsPage() {
       })
       .sort((a: any, b: any) => {
         if (sortField === 'createdAt') {
-          const timeA = new Date(a.createdAt).getTime();
-          const timeB = new Date(b.createdAt).getTime();
+          const finA = isFinished(a.status) ? 1 : 0;
+          const finB = isFinished(b.status) ? 1 : 0;
+          if (finA !== finB) return finA - finB;
+
+          const timeA = new Date(a.createdAtIso || a.createdAt).getTime();
+          const timeB = new Date(b.createdAtIso || b.createdAt).getTime();
           return sortDirection === 'asc' ? timeA - timeB : timeB - timeA;
         }
 
@@ -746,332 +861,710 @@ export default function AdminRequestsPage() {
     return processedRequests.slice(startIndex, startIndex + pageSize);
   }, [processedRequests, currentPage, pageSize]);
 
+  const detailSla = viewDetailRequest
+    ? evaluateArtaSla({
+      createdAt: viewDetailRequest.createdAtIso || viewDetailRequest.createdAt,
+      status: viewDetailRequest.status,
+      processingDays: viewDetailRequest.processingDays,
+    })
+    : null;
+
+  const getDetailStepState = (step: number, status: ClearanceRequest['status']) => {
+    if (status === 'REJECTED') {
+      if (step === 1) return 'done';
+      if (step === 2) return 'rejected';
+      return 'upcoming';
+    }
+    const rank =
+      status === 'COMPLETED'
+        ? 4
+        : status === 'READY_FOR_PICKUP'
+          ? 3
+          : status === 'PROCESSING'
+            ? 2
+            : 1;
+    if (step < rank || (step === 4 && status === 'COMPLETED')) return 'done';
+    if (step === rank) return 'active';
+    return 'upcoming';
+  };
+
   return (
     <div className="space-y-6 font-sans text-slate-800 dark:text-slate-100">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0B1528] p-6 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs transition-colors">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 rounded-full inline-flex items-center">
-              FIFO Priority Queue • Oldest First
-            </span>
-            <span className="text-[10px] font-bold text-slate-400">&bull;</span>
-            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Barangay Onse</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
-            Certificate Requests Queue
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => fetchRequests()}
-            disabled={isLoading}
-            className="px-3.5 py-2 bg-slate-50 dark:bg-[#0E1B33] hover:bg-slate-100 dark:hover:bg-[#152747] border border-slate-200 dark:border-blue-900/40 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            title="Refresh requests from database"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#9C2007] dark:text-rose-400 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>{isLoading ? 'Syncing...' : 'Refresh'}</span>
-          </button>
-          <div className="px-4 py-2 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/40 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300">
-            Total Requests: <strong className="text-slate-900 dark:text-white">{requests.length}</strong>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Table Card */}
-      <div className="bg-white dark:bg-[#0B1528] rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-6">
-        {/* Search, Filter & Controls Toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by tracking code, applicant name, purpose, or address..."
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-2xl text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-1 focus:ring-[#9C2007] outline-none"
-            />
-            {searchTerm && (
+      {viewDetailRequest && detailSla ? (
+        <div className="space-y-6 animate-in fade-in duration-150">
+          {/* Top Action & Breadcrumb Header */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-[#0B1528] p-6 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs">
+            <div className="space-y-2">
               <button
-                onClick={() => {
-                  setSearchTerm('');
-                  setCurrentPage(1);
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                type="button"
+                onClick={() => setViewDetailRequest(null)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-[#9C2007] dark:hover:text-rose-400 transition cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to list</span>
               </button>
-            )}
-          </div>
-
-          {/* Status Filter Dropdown & Quick Actions */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Status:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="px-3 py-2 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-xs font-bold text-slate-900 dark:text-white cursor-pointer outline-none focus:ring-1 focus:ring-[#9C2007]"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="PENDING">Pending</option>
-                <option value="PROCESSING">Processing</option>
-                <option value="READY_FOR_PICKUP">Ready for Pickup</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
+                {viewDetailRequest.trackingNumber}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${viewDetailRequest.status === 'READY_FOR_PICKUP'
+                      ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
+                      : viewDetailRequest.status === 'PROCESSING'
+                        ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
+                        : viewDetailRequest.status === 'COMPLETED'
+                          ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/40'
+                          : viewDetailRequest.status === 'REJECTED'
+                            ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
+                            : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40'
+                    }`}
+                >
+                  &bull; {viewDetailRequest.status.replace(/_/g, ' ')}
+                </span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-[#0E1B33] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-blue-900/40">
+                  {viewDetailRequest.documentType}
+                </span>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold border ${detailSla.status === 'OVERDUE'
+                      ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                      : detailSla.status === 'DUE_SOON'
+                        ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                    }`}
+                >
+                  {detailSla.label}
+                </span>
+              </div>
             </div>
 
-            {/* FIFO Queue Mode Indicator / Quick Toggle */}
-            <button
-              onClick={() => {
-                setSortField('createdAt');
-                setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-                setCurrentPage(1);
-              }}
-              className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                sortField === 'createdAt' && sortDirection === 'asc'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-slate-50 dark:bg-[#0E1B33] border-slate-200 dark:border-blue-900/60 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152747]'
-              }`}
-              title="Click to toggle between FIFO (Oldest First) and Newest First"
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>
-                {sortField === 'createdAt' && sortDirection === 'asc'
-                  ? 'FIFO Active (Oldest First)'
-                  : 'Newest First'}
+            {/* Right Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {viewDetailRequest.status === 'PENDING' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(viewDetailRequest.id, 'PROCESSING')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                    <span>Accept &amp; Move to Processing</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStatusSelect(viewDetailRequest, 'REJECTED')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>Reject</span>
+                  </button>
+                </>
+              )}
+              {viewDetailRequest.status === 'PROCESSING' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(viewDetailRequest.id, 'READY_FOR_PICKUP')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                    <span>Mark Ready for Pickup</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStatusSelect(viewDetailRequest, 'REJECTED')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold transition cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>Reject</span>
+                  </button>
+                </>
+              )}
+              {viewDetailRequest.status === 'READY_FOR_PICKUP' && (
+                <button
+                  type="button"
+                  onClick={() => updateStatus(viewDetailRequest.id, 'COMPLETED')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Mark Completed (Claimed)</span>
+                </button>
+              )}
+              {viewDetailRequest.status !== 'REJECTED' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedRequest(viewDetailRequest)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#0E1B33] hover:bg-slate-200 dark:hover:bg-[#152747] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-blue-900/50 text-xs font-bold transition cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-[#9C2007] dark:text-rose-400" />
+                  <span>Print Certificate</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Certificate Process Track (4-Step Horizontal Stepper) */}
+          <div className="bg-white dark:bg-[#0B1528] p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-black text-slate-900 dark:text-white">
+                Certificate Process Track &mdash; {viewDetailRequest.trackingNumber}
+              </h2>
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                {detailSla.detail}
               </span>
-            </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 relative">
+              {[
+                { step: 1, title: 'Pending (Filed)', time: viewDetailRequest.createdAt },
+                {
+                  step: 2,
+                  title: viewDetailRequest.status === 'REJECTED' ? 'Rejected' : 'Processing',
+                  time:
+                    viewDetailRequest.status === 'REJECTED'
+                      ? viewDetailRequest.rejectedAt || viewDetailRequest.finishedAt
+                      : viewDetailRequest.processingAt,
+                },
+                { step: 3, title: 'Ready for Pickup', time: viewDetailRequest.readyAt },
+                {
+                  step: 4,
+                  title: 'Completed',
+                  time:
+                    viewDetailRequest.completedAt ||
+                    (viewDetailRequest.status === 'COMPLETED' ? viewDetailRequest.finishedAt : null),
+                },
+              ].map((s) => {
+                const state = getDetailStepState(s.step, viewDetailRequest.status);
+                return (
+                  <div
+                    key={s.step}
+                    className={`p-4 rounded-2xl border transition ${state === 'done'
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60'
+                        : state === 'active'
+                          ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
+                          : state === 'rejected'
+                            ? 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800'
+                            : 'bg-slate-50 dark:bg-[#0E1B33]/60 border-slate-200/70 dark:border-blue-900/40 opacity-75'
+                      }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${state === 'done'
+                            ? 'bg-emerald-600 text-white'
+                            : state === 'active'
+                              ? 'bg-amber-500 text-white ring-4 ring-amber-200 dark:ring-amber-900/40'
+                              : state === 'rejected'
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          }`}
+                      >
+                        {state === 'done' ? '✓' : state === 'rejected' ? '✕' : s.step}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-900 dark:text-white truncate">{s.title}</p>
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                          {s.time ? `${s.time} PHT` : 'Awaiting'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2-Column Information Cards: Request Details (Left) & Approval History & Audit Trail (Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left Card: Request Details */}
+            <div className="bg-white dark:bg-[#0B1528] p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-4">
+              <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider border-b border-slate-100 dark:border-blue-900/40 pb-3">
+                Request Details
+              </h3>
+              <div className="divide-y divide-slate-100 dark:divide-blue-900/40 text-xs">
+                {[
+                  { label: 'Tracking Number', value: viewDetailRequest.trackingNumber, mono: true },
+                  { label: 'Applicant Name', value: viewDetailRequest.fullName, bold: true },
+                  { label: 'Certificate Type', value: viewDetailRequest.documentType, bold: true },
+                  { label: 'Purpose', value: viewDetailRequest.purpose },
+                  { label: 'Residential Address', value: viewDetailRequest.address },
+                  {
+                    label: 'Contact Number',
+                    value:
+                      viewDetailRequest.contactNumber && viewDetailRequest.contactNumber !== 'Unprovided'
+                        ? viewDetailRequest.contactNumber
+                        : '—',
+                    mono: true,
+                  },
+                  {
+                    label: 'Certificate Fee',
+                    value: viewDetailRequest.fee === 0 ? 'FREE' : `₱${viewDetailRequest.fee.toFixed(2)}`,
+                    bold: true,
+                  },
+                  { label: 'Filed Date (PHT)', value: `${viewDetailRequest.createdAt} PHT`, mono: true },
+                  {
+                    label: 'Finished Date (PHT)',
+                    value: viewDetailRequest.finishedAt ? `${viewDetailRequest.finishedAt} PHT` : 'In Progress / Not Yet Finished',
+                    mono: Boolean(viewDetailRequest.finishedAt),
+                  },
+                  { label: 'ARTA SLA Status', value: `${detailSla.label} (${detailSla.detail})` },
+                  ...(viewDetailRequest.remarks ? [{ label: 'Remarks / Feedback', value: viewDetailRequest.remarks }] : []),
+                ].map((row) => (
+                  <div key={row.label} className="py-3 flex items-start justify-between gap-4">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">{row.label}</span>
+                    <span
+                      className={`text-right text-slate-900 dark:text-white ${row.mono ? 'font-mono font-bold' : row.bold ? 'font-bold' : 'font-medium'
+                        }`}
+                    >
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Card: Approval History & Audit Trail */}
+            <div className="bg-white dark:bg-[#0B1528] p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-blue-900/40 pb-3">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                  Approval History &amp; Audit Trail
+                </h3>
+                <span className="text-[11px] font-mono text-slate-400">Asia/Manila (PHT)</span>
+              </div>
+
+              {loadingAuditLogs ? (
+                <p className="text-xs text-slate-500 py-8 text-center">Loading audit trail...</p>
+              ) : auditLogs.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/40 text-center space-y-1">
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Filed on {viewDetailRequest.createdAt} PHT
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No status transitions recorded in the audit log yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
+                  {auditLogs.map((log) => (
+                    <div key={log.id} className="flex items-start gap-3">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1.5 shrink-0 ring-4 ring-amber-100 dark:ring-amber-950/60" />
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                          {log.action.replace(/_/g, ' ')}
+                        </span>
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          {log.actor} &bull; {log.timestamp} PHT
+                        </p>
+                        <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                          {log.details}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
+      ) : (
+        <>
+          {/* Header Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0B1528] p-6 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs transition-colors">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 rounded-full inline-flex items-center">
+                  FIFO Priority Queue • Oldest First
+                </span>
+                <span className="text-[10px] font-bold text-slate-400">&bull;</span>
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Barangay Onse</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                Certificate Requests Queue
+              </h1>
+            </div>
 
-        {/* Requests Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-[#080E1A] text-slate-400 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100 dark:border-blue-900/40">
-              <tr>
-                <TableSortHeader
-                  field="trackingNumber"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Tracking Code"
-                />
-                <TableSortHeader
-                  field="fullName"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Applicant"
-                />
-                <TableSortHeader
-                  field="documentType"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Certificate Type"
-                />
-                <TableSortHeader
-                  field="purpose"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Purpose"
-                />
-                <TableSortHeader
-                  field="fee"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Fee"
-                />
-                <TableSortHeader
-                  field="createdAt"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Date Filed"
-                />
-                <TableSortHeader
-                  field="status"
-                  currentField={sortField}
-                  currentDirection={sortDirection}
-                  onSort={handleSort}
-                  label="Status"
-                />
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-blue-950/40 font-medium text-slate-700 dark:text-slate-300">
-              {paginatedRequests.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
-                    No certificate requests found matching your filter.
-                  </td>
-                </tr>
-              ) : (
-                paginatedRequests.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-[#0E1B33]/60 transition">
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#9C2007] dark:text-rose-400">
-                      {r.trackingNumber}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{r.fullName}</div>
-                      <div className="text-[10px] text-slate-400">
-                        {r.contactNumber && r.contactNumber !== 'Unprovided' && r.contactNumber.trim() !== ''
-                          ? r.contactNumber
-                          : '—'}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{r.documentType}</td>
-                    <td className="py-3.5 px-4 max-w-xs truncate text-slate-500 dark:text-slate-400" title={r.purpose}>
-                      {r.purpose}
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100">
-                      {r.fee === 0 ? 'FREE' : `₱${r.fee.toFixed(2)}`}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                      {r.createdAt}
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div>
-                        <select
-                          value={r.status}
-                          onChange={(e) => handleStatusSelect(r, e.target.value)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap inline-block ${
-                            r.status === 'READY_FOR_PICKUP'
-                              ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
-                              : r.status === 'PROCESSING'
-                              ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
-                              : r.status === 'COMPLETED'
-                              ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/40'
-                              : r.status === 'REJECTED'
-                              ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
-                              : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40'
-                          } cursor-pointer outline-none`}
-                        >
-                          <option value="PENDING">PENDING</option>
-                          <option value="PROCESSING">PROCESSING</option>
-                          <option value="READY_FOR_PICKUP">READY FOR PICKUP</option>
-                          <option value="COMPLETED">COMPLETED</option>
-                          <option value="REJECTED">REJECTED</option>
-                        </select>
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={() => fetchRequests()}
+                disabled={isLoading}
+                className="px-3.5 py-2 bg-slate-50 dark:bg-[#0E1B33] hover:bg-slate-100 dark:hover:bg-[#152747] border border-slate-200 dark:border-blue-900/40 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title="Refresh requests from database"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#9C2007] dark:text-rose-400 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>{isLoading ? 'Syncing...' : 'Refresh'}</span>
+              </button>
+              <div className="px-4 py-2 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/40 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300">
+                Total Requests: <strong className="text-slate-900 dark:text-white">{requests.length}</strong>
+              </div>
+            </div>
+          </div>
 
-                        {/* If rejected, show rejection feedback pill and edit button */}
-                        {r.status === 'REJECTED' && (
-                          <div className="mt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRejectModalRequest(r);
-                                setRejectionReason(r.remarks || '');
-                                setRejectionError(null);
-                              }}
-                              className="text-[10px] text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 font-bold inline-flex items-center gap-1 cursor-pointer bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/80 transition"
-                              title={r.remarks ? `Rejection feedback: "${r.remarks}" (Click to view/edit)` : 'Click to add rejection feedback'}
-                            >
-                              <MessageSquare className="w-3 h-3 shrink-0" />
-                              <span className="truncate max-w-[130px]">
-                                {r.remarks ? r.remarks : 'Add reason'}
+          {/* ARTA R.A. 11032 Warning Banner when 1-Day SLA or Overdue requests exist */}
+          {urgentArtaRequests.length > 0 && (
+            <div className="rounded-3xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/35 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                    ARTA R.A. 11032 Compliance Alert &bull; {urgentArtaRequests.length}{' '}
+                    {urgentArtaRequests.length === 1 ? 'Request Needs' : 'Requests Need'} Action
+                  </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-300/90 mt-0.5">
+                    {urgentArtaRequests.filter((i) => i.sla.status === 'OVERDUE').length} overdue and{' '}
+                    {urgentArtaRequests.filter((i) => i.sla.status === 'DUE_SOON').length} within the 1-working-day SLA window.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowArtaPopup(true)}
+                  className="px-4 py-2 rounded-xl bg-white dark:bg-[#0E1B33] text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 text-xs font-black uppercase tracking-wider transition cursor-pointer"
+                >
+                  View Urgent List
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Main Table Card */}
+          <div className="bg-white dark:bg-[#0B1528] rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-6">
+            {/* Search, Filter & Controls Toolbar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Search Input */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search by tracking code, applicant name, purpose, or address..."
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-2xl text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-1 focus:ring-[#9C2007] outline-none"
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Status Filter Dropdown & Quick Actions */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <Filter className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Status:</span>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="px-3 py-2 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-xs font-bold text-slate-900 dark:text-white cursor-pointer outline-none focus:ring-1 focus:ring-[#9C2007]"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="PROCESSING">Processing</option>
+                    <option value="READY_FOR_PICKUP">Ready for Pickup</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="REJECTED">Rejected</option>
+                  </select>
+                </div>
+
+              </div>
+            </div>
+
+            {/* Requests Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#080E1A] text-slate-400 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100 dark:border-blue-900/40">
+                  <tr>
+                    <TableSortHeader
+                      field="trackingNumber"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Tracking Code"
+                    />
+                    <TableSortHeader
+                      field="fullName"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Applicant"
+                    />
+                    <TableSortHeader
+                      field="documentType"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Certificate Type"
+                    />
+                    <TableSortHeader
+                      field="purpose"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Purpose"
+                    />
+                    <TableSortHeader
+                      field="fee"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Fee"
+                    />
+                    <TableSortHeader
+                      field="createdAt"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Filed (PHT)"
+                    />
+                    <th className="py-3 px-4">Finished (PHT)</th>
+                    <th className="py-3 px-4">ARTA SLA</th>
+                    <TableSortHeader
+                      field="status"
+                      currentField={sortField}
+                      currentDirection={sortDirection}
+                      onSort={handleSort}
+                      label="Status"
+                    />
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-blue-950/40 font-medium text-slate-700 dark:text-slate-300">
+                  {paginatedRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
+                        No certificate requests found matching your filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedRequests.map((r) => {
+                      const sla = evaluateArtaSla({
+                        createdAt: r.createdAtIso || r.createdAt,
+                        status: r.status,
+                        processingDays: r.processingDays,
+                      });
+                      return (
+                        <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-[#0E1B33]/60 transition">
+                          <td className="py-3.5 px-4 font-mono font-bold text-[#9C2007] dark:text-rose-400">
+                            {r.trackingNumber}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-slate-900 dark:text-white">{r.fullName}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {r.contactNumber && r.contactNumber !== 'Unprovided' && r.contactNumber.trim() !== ''
+                                ? r.contactNumber
+                                : '—'}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{r.documentType}</td>
+                          <td className="py-3.5 px-4 max-w-xs truncate text-slate-500 dark:text-slate-400" title={r.purpose}>
+                            {r.purpose}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-slate-100">
+                            {r.fee === 0 ? 'FREE' : `₱${r.fee.toFixed(2)}`}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {r.createdAt}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {r.finishedAt ? (
+                              <span className={r.status === 'REJECTED' ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-emerald-700 dark:text-emerald-400 font-semibold'}>
+                                {r.finishedAt}
                               </span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="relative inline-block text-left action-menu-container">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveActionMenuId(activeActionMenuId === r.id ? null : r.id);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#132342] transition cursor-pointer"
-                          title="Actions menu"
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              title={sla.detail}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border ${sla.status === 'OVERDUE'
+                                  ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-300 dark:border-rose-800 animate-pulse'
+                                  : sla.status === 'DUE_SOON'
+                                    ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                                    : sla.status === 'ON_TRACK'
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50'
+                                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                }`}
+                            >
+                              {sla.status === 'OVERDUE' && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                              {sla.status === 'DUE_SOON' && <Clock className="w-3 h-3 shrink-0" />}
+                              <span>{sla.label}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div>
+                              <select
+                                value={r.status}
+                                onChange={(e) => handleStatusSelect(r, e.target.value)}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap inline-block ${r.status === 'READY_FOR_PICKUP'
+                                    ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
+                                    : r.status === 'PROCESSING'
+                                      ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
+                                      : r.status === 'COMPLETED'
+                                        ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/40'
+                                        : r.status === 'REJECTED'
+                                          ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/40'
+                                          : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/40'
+                                  } cursor-pointer outline-none`}
+                              >
+                                <option value="PENDING">PENDING</option>
+                                <option value="PROCESSING">PROCESSING</option>
+                                <option value="READY_FOR_PICKUP">READY FOR PICKUP</option>
+                                <option value="COMPLETED">COMPLETED</option>
+                                <option value="REJECTED">REJECTED</option>
+                              </select>
 
-                        {activeActionMenuId === r.id && (
-                          <div 
-                            className="absolute right-0 mt-1 w-48 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {/* Print Option - STRICTLY DISABLED IF REJECTED */}
-                            {r.status !== 'REJECTED' ? (
+                              {/* If rejected, show rejection feedback pill and edit button */}
+                              {r.status === 'REJECTED' && (
+                                <div className="mt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectModalRequest(r);
+                                      setRejectionReason(r.remarks || '');
+                                      setRejectionError(null);
+                                    }}
+                                    className="text-[10px] text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 font-bold inline-flex items-center gap-1 cursor-pointer bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded-md border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/80 transition"
+                                    title={r.remarks ? `Rejection feedback: "${r.remarks}" (Click to view/edit)` : 'Click to add rejection feedback'}
+                                  >
+                                    <MessageSquare className="w-3 h-3 shrink-0" />
+                                    <span className="truncate max-w-[130px]">
+                                      {r.remarks ? r.remarks : 'Add reason'}
+                                    </span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="relative inline-block text-left action-menu-container">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setActiveActionMenuId(null);
-                                  setSelectedRequest(r);
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveActionMenuId(activeActionMenuId === r.id ? null : r.id);
                                 }}
-                                className="w-full text-left px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162746] hover:text-[#9C2007] dark:hover:text-rose-400 flex items-center gap-2.5 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#132342] transition cursor-pointer"
+                                title="Actions menu"
                               >
-                                <Printer className="w-4 h-4 text-[#9C2007] dark:text-rose-400" />
-                                <span>Print Certificate</span>
+                                <MoreVertical className="w-4 h-4" />
                               </button>
-                            ) : (
-                              <div
-                                className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-400 dark:text-slate-600 flex items-center gap-2.5 cursor-not-allowed opacity-60"
-                                title="Printing is disabled because this certificate request has been rejected."
-                              >
-                                <Printer className="w-4 h-4" />
-                                <span>Cannot Print (Rejected)</span>
-                              </div>
-                            )}
 
-                            <div className="h-px bg-slate-100 dark:bg-blue-900/40 my-1" />
+                              {activeActionMenuId === r.id && (
+                                <div
+                                  className="absolute right-0 mt-1 w-48 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {/* Print Option - STRICTLY DISABLED IF REJECTED */}
+                                  {r.status !== 'REJECTED' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setActiveActionMenuId(null);
+                                        setSelectedRequest(r);
+                                      }}
+                                      className="w-full text-left px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162746] hover:text-[#9C2007] dark:hover:text-rose-400 flex items-center gap-2.5 transition cursor-pointer"
+                                    >
+                                      <Printer className="w-4 h-4 text-[#9C2007] dark:text-rose-400" />
+                                      <span>Print Certificate</span>
+                                    </button>
+                                  ) : (
+                                    <div
+                                      className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-400 dark:text-slate-600 flex items-center gap-2.5 cursor-not-allowed opacity-60"
+                                      title="Printing is disabled because this certificate request has been rejected."
+                                    >
+                                      <Printer className="w-4 h-4" />
+                                      <span>Cannot Print (Rejected)</span>
+                                    </div>
+                                  )}
 
-                            {/* Delete Option */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveActionMenuId(null);
-                                handleDeleteRequest(r.id, r.trackingNumber);
-                              }}
-                              className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2.5 transition cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                              <span>Delete Request</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveActionMenuId(null);
+                                      openRequestDetailView(r);
+                                    }}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162746] hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-2.5 transition cursor-pointer"
+                                  >
+                                    <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                    <span>View</span>
+                                  </button>
 
-        {/* Reusable Pagination */}
-        <TablePagination
-          currentPage={currentPage}
-          totalItems={processedRequests.length}
-          pageSize={pageSize}
-          onPageChange={(page) => setCurrentPage(page)}
-          onPageSizeChange={(size) => setPageSize(size)}
-        />
-      </div>
+                                  <div className="h-px bg-slate-100 dark:bg-blue-900/40 my-1" />
+
+                                  {/* Delete Option */}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveActionMenuId(null);
+                                      handleDeleteRequest(r.id, r.trackingNumber);
+                                    }}
+                                    className="w-full text-left px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2.5 transition cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                    <span>Delete Request</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Reusable Pagination */}
+            <TablePagination
+              currentPage={currentPage}
+              totalItems={processedRequests.length}
+              pageSize={pageSize}
+              onPageChange={(page) => setCurrentPage(page)}
+              onPageSizeChange={(size) => setPageSize(size)}
+            />
+          </div>
+        </>
+      )}
 
       {/* PRINT CERTIFICATE MODAL */}
       {selectedRequest && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-[#0B1528] rounded-3xl max-w-3xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 dark:border-blue-900/50 my-8">
-            <div className="flex justify-between items-center no-print">
-              <h3 className="font-black text-slate-900 dark:text-white uppercase">Printable Official Certificate</h3>
+        <div
+          onClick={() => setSelectedRequest(null)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0B1528] rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 space-y-5 shadow-2xl border border-slate-200 dark:border-blue-900/50 my-auto"
+          >
+            <div className="sticky top-0 z-10 bg-white dark:bg-[#0B1528] pb-3 border-b border-slate-100 dark:border-blue-900/40 flex flex-wrap justify-between items-center gap-3 no-print">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRequest(null)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#152747] hover:bg-slate-200 dark:hover:bg-[#1C335C] text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back</span>
+                </button>
+                <h3 className="font-black text-slate-900 dark:text-white uppercase text-sm">
+                  Printable Official Certificate
+                </h3>
+              </div>
               <div className="flex items-center gap-2">
                 {selectedRequest.status === 'REJECTED' ? (
                   <div className="px-3.5 py-2 bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 font-bold text-xs rounded-xl flex items-center gap-1.5 border border-rose-300 dark:border-rose-800/60 shadow-xs">
@@ -1086,8 +1579,10 @@ export default function AdminRequestsPage() {
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => setSelectedRequest(null)}
                   className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                  aria-label="Close certificate preview"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1155,15 +1650,10 @@ export default function AdminRequestsPage() {
                       </p>
                     </div>
 
-                    {/* Right-aligned Punong Barangay Signature Block */}
+                    {/* Right-aligned Punong Barangay Signature Block (Blank space for fresh signature) */}
                     <div className="mt-10 flex justify-end pr-4">
                       <div className="text-left min-w-[180px]">
-                        <div
-                          className="text-2xl sm:text-3xl text-slate-900 leading-none -mb-1 pl-1 select-none"
-                          style={{ fontFamily: "'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive" }}
-                        >
-                          Roberto Alba
-                        </div>
+                        <div className="h-8" />
                         <p className="font-extrabold text-xs sm:text-sm uppercase tracking-wide text-slate-900">
                           ROBERTO B. ALBA
                         </p>
@@ -1317,6 +1807,78 @@ export default function AdminRequestsPage() {
               >
                 <XCircle className="w-4 h-4" />
                 <span>{isSubmittingRejection ? 'Rejecting...' : 'Confirm Rejection'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ARTA R.A. 11032 Warning Pop-Up Modal */}
+      {showArtaPopup && urgentArtaRequests.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#0B1528] rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-amber-300 dark:border-amber-800/60 space-y-5 animate-in zoom-in-95">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <BellRing className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                    ARTA Compliance Warning
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    R.A. 11032 (Ease of Doing Business) &bull; 1-Day / SLA Alert
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowArtaPopup(false);
+                  setArtaPopupDismissed(true);
+                }}
+                className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-[#152747] text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+              {urgentArtaRequests.slice(0, 8).map(({ request, sla }) => (
+                <div
+                  key={request.id}
+                  className="p-3 rounded-2xl border border-slate-200 dark:border-blue-900/40 bg-slate-50 dark:bg-[#0E1B33] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-mono font-bold text-[#9C2007] dark:text-rose-400 truncate">
+                      {request.trackingNumber} &bull; {request.fullName}
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                      {request.documentType} ({request.status.replace(/_/g, ' ')})
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 ${sla.status === 'OVERDUE'
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                      }`}
+                  >
+                    {sla.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-blue-900/40">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowArtaPopup(false);
+                  setArtaPopupDismissed(true);
+                }}
+                className="px-5 py-2.5 bg-[#9C2007] hover:bg-[#8B1A05] text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-md transition cursor-pointer"
+              >
+                Got It
               </button>
             </div>
           </div>

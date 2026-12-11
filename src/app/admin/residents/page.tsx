@@ -38,32 +38,52 @@ export interface ResidentRecord {
 }
 
 const INITIAL_FALLBACK_RESIDENTS: ResidentRecord[] = [];
+
+function isHeadOfFamilyRole(role?: string | null): boolean {
+  const lower = (role || '').trim().toLowerCase();
+  return lower.startsWith('head') || lower.includes('head |') || lower === 'homeowner (may-ari ng bahay)';
+}
+
+function parseFamilyCountFromRole(role?: string | null): number | null {
+  const match = (role || '').match(/Family:(\d+)/i);
+  return match ? Math.max(1, parseInt(match[1], 10)) : null;
+}
+
+function formatHouseholdRoleDisplay(role?: string | null): string {
+  if (!role) return 'Member';
+  const familyCount = parseFamilyCountFromRole(role);
+  if (familyCount !== null) {
+    const label = isHeadOfFamilyRole(role) ? 'Head of Family' : 'Family Member';
+    return `${label} (${familyCount} ${familyCount === 1 ? 'member' : 'members'})`;
+  }
+  return role;
+}
 /*
 const DEPRECATED_FALLBACK_RESIDENTS: ResidentRecord[] = [
-  { id: 'RES-024', name: 'Alfonso V. Quintero', precinct: 'PRECINCT-0042A', address: '188 Lt. Artiaga St.', civil: 'Single', contact: '0917-888-0024', email: 'alfonso@onse.ph', registered: '2026-08-20', verified: true, householdRole: 'Member' },
-  { id: 'RES-023', name: 'Carmela D. Ocampo', precinct: 'PRECINCT-0043A', address: '39 N. Domingo St.', civil: 'Married', contact: '0917-888-0023', email: 'carmela@onse.ph', registered: '2026-07-18', verified: true, householdRole: 'Spouse' },
-  { id: 'RES-022', name: 'Rodrigo P. Manansala', precinct: 'PRECINCT-0041A', address: '83 A. Luna St.', civil: 'Widowed', contact: '0917-888-0022', email: 'rodrigo@onse.ph', registered: '2026-06-12', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-021', name: 'Flordeliza M. Buan', precinct: 'PRECINCT-0044B', address: '15 Onse Compound', civil: 'Single', contact: '0917-888-0021', email: 'flordeliza@onse.ph', registered: '2026-05-04', verified: true, householdRole: 'Member' },
-  { id: 'RES-020', name: 'Danilo P. Soriano', precinct: 'PRECINCT-0042B', address: '102 Blumentritt St.', civil: 'Married', contact: '0917-888-0020', email: 'danilo.s@onse.ph', registered: '2026-03-30', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-019', name: 'Leticia T. Ramos', precinct: 'PRECINCT-0043A', address: '48 J.V. Panganiban St.', civil: 'Widowed', contact: '0917-888-0019', email: 'leticia@onse.ph', registered: '2026-02-15', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-018', name: 'Gerardo K. Ilustre', precinct: 'PRECINCT-0041A', address: '29 F. Manalo St.', civil: 'Married', contact: '0917-888-0018', email: 'gerardo@onse.ph', registered: '2026-01-22', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-017', name: 'Corazon E. Natividad', precinct: 'PRECINCT-0042A', address: '71 Gomez St.', civil: 'Single', contact: '0917-888-0017', email: 'corazon@onse.ph', registered: '2025-11-19', verified: true, householdRole: 'Member' },
-  { id: 'RES-016', name: 'Victorino S. Cruz', precinct: 'PRECINCT-0044B', address: '62 Lt. Artiaga St.', civil: 'Married', contact: '0917-888-0016', email: 'victorino@onse.ph', registered: '2025-10-08', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-015', name: 'Josefina R. Padilla', precinct: 'PRECINCT-0043A', address: '11 N. Domingo St.', civil: 'Married', contact: '0917-888-0015', email: 'josefina@onse.ph', registered: '2025-08-14', verified: true, householdRole: 'Spouse' },
-  { id: 'RES-014', name: 'Eduardo G. De Leon', precinct: 'PRECINCT-0042B', address: '95 Blumentritt St.', civil: 'Single', contact: '0917-888-0014', email: 'eduardo@onse.ph', registered: '2025-06-25', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-013', name: 'Marilou C. Alcantara', precinct: 'PRECINCT-0041A', address: '14 A. Luna St.', civil: 'Married', contact: '0917-888-0013', email: 'marilou@onse.ph', registered: '2025-04-10', verified: true, householdRole: 'Spouse' },
-  { id: 'RES-012', name: 'Manuel L. Roxas Jr.', precinct: 'PRECINCT-0042A', address: '53 Gomez St.', civil: 'Married', contact: '0917-888-0012', email: 'manuel@onse.ph', registered: '2025-02-01', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-011', name: 'Teresa B. Magbanua', precinct: 'PRECINCT-0044B', address: '110 Onse Compound', civil: 'Single', contact: '0917-888-0011', email: 'teresa@onse.ph', registered: '2024-12-14', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-010', name: 'Apolinario M. Mabini', precinct: 'PRECINCT-0043A', address: '24 N. Domingo St.', civil: 'Single', contact: '0917-888-0010', email: 'apolinario@onse.ph', registered: '2024-10-09', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-009', name: 'Melchora I. Aquino', precinct: 'PRECINCT-0042B', address: '77 Blumentritt St.', civil: 'Widowed', contact: '0917-888-0009', email: 'melchora@onse.ph', registered: '2024-08-20', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-008', name: 'Marcelo H. Del Pilar', precinct: 'PRECINCT-0041A', address: '66 A. Luna St.', civil: 'Married', contact: '0917-888-0008', email: 'marcelo@onse.ph', registered: '2024-06-15', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-007', name: 'Graciano L. Jaena', precinct: 'PRECINCT-0042A', address: '130 Gomez St.', civil: 'Single', contact: '0917-888-0007', email: 'graciano@onse.ph', registered: '2024-04-18', verified: true, householdRole: 'Member' },
-  { id: 'RES-006', name: 'Sisa Tiago', precinct: 'PRECINCT-0044B', address: '77 Lt. Artiaga St.', civil: 'Widowed', contact: '0916-222-8844', email: 'sisa@onse.ph', registered: '2023-09-01', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-005', name: 'Elias Salome', precinct: 'PRECINCT-0042A', address: '204 F. Manalo St.', civil: 'Single', contact: '0915-333-7711', email: 'elias@onse.ph', registered: '2023-08-10', verified: true, householdRole: 'Member' },
-  { id: 'RES-004', name: 'Danilo Florano', precinct: 'PRECINCT-0041A', address: '55 A. Luna St.', civil: 'Married', contact: '0920-111-9988', email: 'danilo@onse.gov.ph', registered: '2023-05-19', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-003', name: 'Crisostomo Ibarra', precinct: 'PRECINCT-0043A', address: '12 N. Domingo St.', civil: 'Single', contact: '0919-444-5566', email: 'ibarra@onse.ph', registered: '2023-04-05', verified: true, householdRole: 'Head of Household' },
-  { id: 'RES-002', name: 'Maria Clara Santos', precinct: 'PRECINCT-0042B', address: '88 J.V. Panganiban St.', civil: 'Married', contact: '0918-777-2233', email: 'maria@onse.ph', registered: '2023-03-22', verified: true, householdRole: 'Spouse' },
-  { id: 'RES-001', name: 'Juan Dela Cruz', precinct: 'PRECINCT-0042A', address: '145 Lt. Artiaga St.', civil: 'Single', contact: '0917-888-0011', email: 'juan@onse.ph', registered: '2023-01-14', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-024', name: 'Alfonso V. Quintero', precinct: 'PRECINCT-0042A', address: '188 Lt. Artiaga St.', civil: 'Single', contact: '09178880024', email: 'alfonso@onse.ph', registered: '2026-08-20', verified: true, householdRole: 'Member' },
+  { id: 'RES-023', name: 'Carmela D. Ocampo', precinct: 'PRECINCT-0043A', address: '39 N. Domingo St.', civil: 'Married', contact: '09178880023', email: 'carmela@onse.ph', registered: '2026-07-18', verified: true, householdRole: 'Spouse' },
+  { id: 'RES-022', name: 'Rodrigo P. Manansala', precinct: 'PRECINCT-0041A', address: '83 A. Luna St.', civil: 'Widowed', contact: '09178880022', email: 'rodrigo@onse.ph', registered: '2026-06-12', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-021', name: 'Flordeliza M. Buan', precinct: 'PRECINCT-0044B', address: '15 Onse Compound', civil: 'Single', contact: '09178880021', email: 'flordeliza@onse.ph', registered: '2026-05-04', verified: true, householdRole: 'Member' },
+  { id: 'RES-020', name: 'Danilo P. Soriano', precinct: 'PRECINCT-0042B', address: '102 Blumentritt St.', civil: 'Married', contact: '09178880020', email: 'danilo.s@onse.ph', registered: '2026-03-30', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-019', name: 'Leticia T. Ramos', precinct: 'PRECINCT-0043A', address: '48 J.V. Panganiban St.', civil: 'Widowed', contact: '09178880019', email: 'leticia@onse.ph', registered: '2026-02-15', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-018', name: 'Gerardo K. Ilustre', precinct: 'PRECINCT-0041A', address: '29 F. Manalo St.', civil: 'Married', contact: '09178880018', email: 'gerardo@onse.ph', registered: '2026-01-22', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-017', name: 'Corazon E. Natividad', precinct: 'PRECINCT-0042A', address: '71 Gomez St.', civil: 'Single', contact: '09178880017', email: 'corazon@onse.ph', registered: '2025-11-19', verified: true, householdRole: 'Member' },
+  { id: 'RES-016', name: 'Victorino S. Cruz', precinct: 'PRECINCT-0044B', address: '62 Lt. Artiaga St.', civil: 'Married', contact: '09178880016', email: 'victorino@onse.ph', registered: '2025-10-08', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-015', name: 'Josefina R. Padilla', precinct: 'PRECINCT-0043A', address: '11 N. Domingo St.', civil: 'Married', contact: '09178880015', email: 'josefina@onse.ph', registered: '2025-08-14', verified: true, householdRole: 'Spouse' },
+  { id: 'RES-014', name: 'Eduardo G. De Leon', precinct: 'PRECINCT-0042B', address: '95 Blumentritt St.', civil: 'Single', contact: '09178880014', email: 'eduardo@onse.ph', registered: '2025-06-25', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-013', name: 'Marilou C. Alcantara', precinct: 'PRECINCT-0041A', address: '14 A. Luna St.', civil: 'Married', contact: '09178880013', email: 'marilou@onse.ph', registered: '2025-04-10', verified: true, householdRole: 'Spouse' },
+  { id: 'RES-012', name: 'Manuel L. Roxas Jr.', precinct: 'PRECINCT-0042A', address: '53 Gomez St.', civil: 'Married', contact: '09178880012', email: 'manuel@onse.ph', registered: '2025-02-01', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-011', name: 'Teresa B. Magbanua', precinct: 'PRECINCT-0044B', address: '110 Onse Compound', civil: 'Single', contact: '09178880011', email: 'teresa@onse.ph', registered: '2024-12-14', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-010', name: 'Apolinario M. Mabini', precinct: 'PRECINCT-0043A', address: '24 N. Domingo St.', civil: 'Single', contact: '09178880010', email: 'apolinario@onse.ph', registered: '2024-10-09', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-009', name: 'Melchora I. Aquino', precinct: 'PRECINCT-0042B', address: '77 Blumentritt St.', civil: 'Widowed', contact: '09178880009', email: 'melchora@onse.ph', registered: '2024-08-20', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-008', name: 'Marcelo H. Del Pilar', precinct: 'PRECINCT-0041A', address: '66 A. Luna St.', civil: 'Married', contact: '09178880008', email: 'marcelo@onse.ph', registered: '2024-06-15', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-007', name: 'Graciano L. Jaena', precinct: 'PRECINCT-0042A', address: '130 Gomez St.', civil: 'Single', contact: '09178880007', email: 'graciano@onse.ph', registered: '2024-04-18', verified: true, householdRole: 'Member' },
+  { id: 'RES-006', name: 'Sisa Tiago', precinct: 'PRECINCT-0044B', address: '77 Lt. Artiaga St.', civil: 'Widowed', contact: '09162228844', email: 'sisa@onse.ph', registered: '2023-09-01', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-005', name: 'Elias Salome', precinct: 'PRECINCT-0042A', address: '204 F. Manalo St.', civil: 'Single', contact: '09153337711', email: 'elias@onse.ph', registered: '2023-08-10', verified: true, householdRole: 'Member' },
+  { id: 'RES-004', name: 'Danilo Florano', precinct: 'PRECINCT-0041A', address: '55 A. Luna St.', civil: 'Married', contact: '09201119988', email: 'danilo@onse.gov.ph', registered: '2023-05-19', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-003', name: 'Crisostomo Ibarra', precinct: 'PRECINCT-0043A', address: '12 N. Domingo St.', civil: 'Single', contact: '09194445566', email: 'ibarra@onse.ph', registered: '2023-04-05', verified: true, householdRole: 'Head of Household' },
+  { id: 'RES-002', name: 'Maria Clara Santos', precinct: 'PRECINCT-0042B', address: '88 J.V. Panganiban St.', civil: 'Married', contact: '09187772233', email: 'maria@onse.ph', registered: '2023-03-22', verified: true, householdRole: 'Spouse' },
+  { id: 'RES-001', name: 'Juan Dela Cruz', precinct: 'PRECINCT-0042A', address: '145 Lt. Artiaga St.', civil: 'Single', contact: '09178880011', email: 'juan@onse.ph', registered: '2023-01-14', verified: true, householdRole: 'Head of Household' },
 ];
 */
 
@@ -292,11 +312,20 @@ export default function AdminResidentsPage() {
         </div>
 
         <div className="bg-white dark:bg-[#0B1528] p-5 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-1">
-          <span className="text-[10px] font-bold text-black/70 dark:text-white/70 uppercase tracking-wider">Total Households</span>
+          <span className="text-[10px] font-bold text-black/70 dark:text-white/70 uppercase tracking-wider">Total Families / Households</span>
           <div className="text-2xl font-black text-black dark:text-white">
-            {residents.filter((r) => r.householdRole === 'Head of Household').length || Math.ceil(residents.length / 3)}
+            {residents.filter((r) => isHeadOfFamilyRole(r.householdRole)).length}
           </div>
-          <p className="text-[11px] text-black/60 dark:text-white/60">Household heads</p>
+          <p className="text-[11px] text-black/60 dark:text-white/60">
+            {(() => {
+              const declaredSum = residents
+                .filter((r) => isHeadOfFamilyRole(r.householdRole))
+                .reduce((sum, r) => sum + (parseFamilyCountFromRole(r.householdRole) ?? 0), 0);
+              return declaredSum > 0
+                ? `${declaredSum} declared household members`
+                : 'Declared Heads of Family';
+            })()}
+          </p>
         </div>
 
         <div className="bg-white dark:bg-[#0B1528] p-5 rounded-3xl border border-slate-200/80 dark:border-blue-900/40 shadow-xs space-y-1">
@@ -432,7 +461,9 @@ export default function AdminResidentsPage() {
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400 dark:text-slate-500">{r.householdRole} &bull; {r.email}</div>
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                        {formatHouseholdRoleDisplay(r.householdRole)} &bull; {r.email}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">{r.address}</td>
                     <td className="py-3.5 px-4">{r.civil}</td>
@@ -520,7 +551,7 @@ export default function AdminResidentsPage() {
                     required
                     value={addForm.contact}
                     onChange={(e) => setAddForm({ ...addForm, contact: e.target.value })}
-                    placeholder="0917-888-0000"
+                    placeholder="09178880000"
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#9C2007]"
                   />
                 </div>

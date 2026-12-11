@@ -14,7 +14,7 @@ import {
   FileText, 
   CheckCircle2, 
   Building2, 
-  Sparkles, 
+  Briefcase, 
   Lock, 
   QrCode, 
   Calendar, 
@@ -85,7 +85,7 @@ export default function WelcomePage() {
       arta: 'Simple Transaction',
       badge: 'Youth & Job Aid',
       code: 'FIRST_TIME_JOBSEEKER',
-      icon: <Sparkles className="w-6 h-6 text-amber-600 dark:text-amber-400" />,
+      icon: <Briefcase className="w-6 h-6 text-amber-600 dark:text-amber-400" />,
     },
     {
       title: t('svc.business.title'),
@@ -124,11 +124,6 @@ export default function WelcomePage() {
       desc: 'Download your certified digital clearance or pick up the printed official seal at Desk Window 2.',
       icon: <CheckCircle2 className="w-6 h-6 text-purple-600 dark:text-purple-400" />,
     },
-  ];
-
-  const stats = [
-    { label: 'Registered Constituents', value: '4,850+', sub: 'Census Verified', icon: '👥' },
-    { label: 'Youth Scholars Supported', value: '180+', sub: 'SK Onse Program', icon: '🎓' },
   ];
 
   const emergencyHotlines = [
@@ -178,7 +173,6 @@ export default function WelcomePage() {
             </div>
 
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 dark:bg-[#0E1B33]/90 border border-slate-200 dark:border-blue-900/60 shadow-sm text-xs font-black uppercase tracking-widest text-[#9C2007] dark:text-rose-400">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               {t('hero.badge')}
             </div>
           </div>
@@ -251,26 +245,6 @@ export default function WelcomePage() {
             </form>
           </div>
 
-        </div>
-      </section>
-
-
-      {/* 2. COMMUNITY METRICS STRIP */}
-      <section className="py-10 px-4 sm:px-6 lg:px-12 bg-white dark:bg-[#0B1528] border-b border-slate-200 dark:border-blue-900/40 transition-colors duration-200">
-        <div className="max-w-2xl mx-auto">
-          <div className="grid grid-cols-2 gap-4 sm:gap-6">
-            {stats.map((stat) => (
-              <div
-                key={stat.label}
-                className="p-5 sm:p-6 rounded-3xl bg-slate-50/80 dark:bg-[#0E1B33] border border-slate-200/80 dark:border-blue-900/40 shadow-xs hover:shadow-md transition text-center space-y-1"
-              >
-                <div className="text-2xl sm:text-3xl mb-1">{stat.icon}</div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">{stat.value}</div>
-                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">{stat.label}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">{stat.sub}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 

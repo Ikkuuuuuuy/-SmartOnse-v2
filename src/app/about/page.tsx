@@ -15,14 +15,14 @@ const FALLBACK_OFFICIALS = [
   },
   {
     id: 'brgy-02',
-    name: 'Elena V. Gutierrez',
+    name: 'Maria Nina Teope',
     position: 'Barangay Treasurer',
     committee: 'Finance, Budget & Appropriations',
     avatarUrl: '/images/barangay-onse-seal.png',
   },
   {
     id: 'brgy-03',
-    name: 'Maria Elena C. Gomez',
+    name: 'Leila L. Kanseko',
     position: 'Barangay Secretary',
     committee: 'Secretariat & Administrative Records',
     avatarUrl: '/images/barangay-onse-seal.png',
@@ -151,23 +151,43 @@ const FALLBACK_OFFICIALS = [
 ];
 
 export default async function AboutPage() {
-  let stats: any[] = [];
+  let rawStats: any[] = [];
+  let dbOfficials: any[] = [];
+  let registeredCount = 0;
+
   try {
-    stats = await prisma.barangayStatistic.findMany({
-      orderBy: { order: 'asc' },
-    });
+    const [statsRes, officialsRes, countRes] = await Promise.all([
+      prisma.barangayStatistic.findMany({ orderBy: { order: 'asc' } }),
+      prisma.barangayOfficial.findMany({ orderBy: { order: 'asc' } }),
+      prisma.barangayInhabitant.count({ where: { status: 'ACTIVE' } }),
+    ]);
+    rawStats = statsRes;
+    dbOfficials = officialsRes;
+    registeredCount = countRes;
   } catch (e) {
-    console.error('Failed to load stats:', e);
+    console.error('Failed to load about page data:', e);
   }
 
-  let dbOfficials: any[] = [];
-  try {
-    dbOfficials = await prisma.barangayOfficial.findMany({
-      orderBy: { order: 'asc' },
-    });
-  } catch (e) {
-    console.error('Failed to load officials:', e);
-  }
+  const filteredStats = rawStats.filter(
+    (s) =>
+      !String(s.label || '').toLowerCase().includes('inquir') &&
+      s.order !== 4
+  );
+
+  const stats =
+    filteredStats.length > 0
+      ? [
+          ...filteredStats,
+          {
+            id: 'smartonse-registered',
+            label: 'Registered in SmartOnse',
+            value: registeredCount > 0 ? registeredCount.toLocaleString() : '200+',
+            subtext: 'Active residents inside SmartOnse',
+            icon: '✅',
+            order: 4,
+          },
+        ]
+      : rawStats.filter((s) => !String(s.label || '').toLowerCase().includes('inquir'));
 
   const officials = dbOfficials && dbOfficials.length > 0 ? dbOfficials : FALLBACK_OFFICIALS;
 

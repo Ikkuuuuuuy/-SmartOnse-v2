@@ -96,7 +96,7 @@ function LoginForm() {
       role: 'Kagawad',
       name: 'Hon. Danilo Florano',
       email: 'kagawad@onse.gov.ph',
-      destination: '/admin/services',
+      destination: '/admin/events',
       icon: <Award className="w-3.5 h-3.5 text-blue-600" />,
     },
     {
@@ -475,7 +475,7 @@ function LoginForm() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. 0917-123-4567 or juan@example.com"
+                  placeholder="e.g. 09171234567 or juan@example.com"
                   className="w-full pl-11 pr-4 py-3.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 text-slate-900 dark:text-white rounded-2xl focus:ring-2 focus:ring-[#9C2007]/50 text-sm font-medium outline-none transition"
                 />
               </div>

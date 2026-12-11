@@ -99,13 +99,10 @@ export default function SkCommunityHub({ initialPrograms }: SkCommunityHubProps)
   // Image Lightbox
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
-  // Check if current user can publish SK posts
+  // Check if current user can publish SK posts (SK Officials only)
   const canPublish =
     user &&
-    (user.role === 'sk_chairperson' ||
-      user.role === 'sk_councilor' ||
-      user.role === 'barangay_captain' ||
-      user.role === 'super_admin');
+    (user.role === 'sk_chairperson' || user.role === 'sk_councilor');
 
   // Fetch posts from API
   const fetchPosts = async () => {
@@ -269,9 +266,13 @@ export default function SkCommunityHub({ initialPrograms }: SkCommunityHubProps)
     <div className="space-y-10">
       {/* Header Banner */}
       <header className="text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/80 text-[#9C2007] dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 text-xs font-black uppercase tracking-widest">
-          <Sparkles className="w-3.5 h-3.5" />
-          Sangguniang Kabataan • Barangay Onse, San Juan City
+        <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 dark:bg-[#0E1B33]/90 text-[#9C2007] dark:text-rose-300 border border-slate-200 dark:border-blue-900/50 shadow-xs text-xs font-black uppercase tracking-widest">
+          <img
+            src="/images/barangay-onse-seal.png"
+            alt="Barangay Onse Seal"
+            className="w-5 h-5 rounded-full object-contain shrink-0"
+          />
+          <span>Sangguniang Kabataan &bull; Barangay Onse, San Juan City</span>
         </div>
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
           SK Youth <span className="text-[#9C2007] dark:text-rose-500">Community Hub</span>

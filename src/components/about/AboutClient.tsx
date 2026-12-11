@@ -45,9 +45,9 @@ export default function AboutClient({ stats, officials }: AboutClientProps) {
     },
     {
       id: '4',
-      label: isFil ? 'Tugon sa Residente' : 'Resident Inquiries',
-      value: '12,500+',
-      subtext: isFil ? 'Frontline ng SmartOnse' : 'SmartOnse Frontline',
+      label: isFil ? 'Rehistrado sa SmartOnse' : 'Registered in SmartOnse',
+      value: '200+',
+      subtext: isFil ? 'Aktibong residente sa SmartOnse' : 'Active residents inside SmartOnse',
     },
   ];
 

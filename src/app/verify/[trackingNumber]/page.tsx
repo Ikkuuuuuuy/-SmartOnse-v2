@@ -120,6 +120,7 @@ export default async function VerifyCertificatePage({
                   <span className="text-slate-400 dark:text-slate-400 font-bold uppercase text-[10px]">Date Filed:</span>
                   <span className="font-medium text-slate-600 dark:text-slate-400">
                     {new Date(request.createdAt).toLocaleDateString('en-US', {
+                      timeZone: 'Asia/Manila',
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',

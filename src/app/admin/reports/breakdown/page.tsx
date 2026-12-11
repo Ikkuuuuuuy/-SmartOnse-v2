@@ -83,7 +83,7 @@ const METRIC_META: Record<
     badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   },
   'in-progress': {
-    title: 'In-Progress Queue',
+    title: 'Processing Queue',
     subtitle: 'Active applications currently pending review, being processed, or ready for pickup at Window 2.',
     sourceRule: 'Source: DocumentRequest table filtered where status IN ("PENDING", "PROCESSING", "READY_FOR_PICKUP").',
     accentClass: 'text-blue-700 dark:text-blue-400',
@@ -129,7 +129,7 @@ const METRIC_META: Record<
 const METRIC_TABS = [
   { key: 'total-filed', label: 'Total Filed', icon: FileText },
   { key: 'completed', label: 'Completed', icon: CheckCircle2 },
-  { key: 'in-progress', label: 'In-Progress', icon: Clock },
+  { key: 'in-progress', label: 'Processing', icon: Clock },
   { key: 'pending', label: 'Pending', icon: Clock },
   { key: 'ready', label: 'Ready for Pickup', icon: CheckCircle2 },
   { key: 'revenue', label: 'Revenue', icon: DollarSign },

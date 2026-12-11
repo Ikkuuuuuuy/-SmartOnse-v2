@@ -11,13 +11,14 @@ import {
   FileText, 
   Calendar, 
   ShieldAlert, 
-  Sparkles, 
   DollarSign, 
   CheckCircle2, 
   ArrowRight,
   Clock
 } from 'lucide-react';
 import { useNotifications, NotificationItem } from '@/contexts/NotificationContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { canAccessModule, isSkUser } from '@/lib/rbac';
 
 interface NotificationBellDropdownProps {
   variant?: 'navbar' | 'admin';
@@ -25,6 +26,7 @@ interface NotificationBellDropdownProps {
 
 export default function NotificationBellDropdown({ variant = 'navbar' }: NotificationBellDropdownProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const { 
     notifications, 
     unreadCount, 
@@ -33,6 +35,11 @@ export default function NotificationBellDropdown({ variant = 'navbar' }: Notific
     deleteNotification, 
     clearAll 
   } = useNotifications();
+
+  const canViewAuditLogs = canAccessModule(user?.role, 'audit-logs');
+  const canViewRequests = canAccessModule(user?.role, 'requests');
+  const canViewEvents = canAccessModule(user?.role, 'events');
+  const isSk = isSkUser(user?.role);
 
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -69,7 +76,7 @@ export default function NotificationBellDropdown({ variant = 'navbar' }: Notific
         return <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400" />;
       case 'system':
       default:
-        return <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />;
+        return <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400" />;
     }
   };
 
@@ -275,14 +282,52 @@ export default function NotificationBellDropdown({ variant = 'navbar' }: Notific
               Public Calendar &rarr;
             </Link>
 
-            <Link
-              href="/admin/audit-logs"
-              onClick={() => setIsOpen(false)}
-              className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
-            >
-              <span>Audit Trails</span>
-              <ArrowRight className="w-3 h-3" />
-            </Link>
+            {canViewAuditLogs ? (
+              <Link
+                href="/admin/audit-logs"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
+              >
+                <span>Audit Trails</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            ) : canViewRequests ? (
+              <Link
+                href="/admin/requests"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
+              >
+                <span>Requests Queue</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            ) : canViewEvents ? (
+              <Link
+                href="/admin/events"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
+              >
+                <span>Manage Events</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            ) : isSk ? (
+              <Link
+                href="/sk-programs"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
+              >
+                <span>SK Programs</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            ) : (
+              <Link
+                href="/track"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-black uppercase text-[#9C2007] dark:text-rose-400 hover:underline flex items-center gap-1"
+              >
+                <span>Track Requests</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
           </div>
 
         </div>

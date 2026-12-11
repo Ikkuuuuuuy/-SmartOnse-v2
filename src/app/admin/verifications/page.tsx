@@ -176,6 +176,7 @@ export default function AdminVerificationsPage() {
 
   const formatDate = (dateStr: string) =>
     new Date(dateStr).toLocaleDateString('en-PH', {
+      timeZone: 'Asia/Manila',
       year: 'numeric',
       month: 'short',
       day: '2-digit',

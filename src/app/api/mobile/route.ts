@@ -63,7 +63,7 @@ export async function GET(req: Request) {
             (docReq.status === 'READY_FOR_PICKUP'
               ? 'Approved and stamped with Official Barangay Seal. Please claim at Window 2 with 1 Valid ID.'
               : docReq.status === 'PROCESSING'
-              ? 'Step 2 of 4: Barangay Desk Officer verification in progress.'
+              ? 'Step 2 of 4: Barangay Desk Officer verification processing.'
               : docReq.status === 'COMPLETED'
               ? 'Step 4 of 4: Document claimed by applicant at Barangay Onse Hall.'
               : 'Step 1 of 4: Application received in Barangay Onse database and queued for desk verification.'),
@@ -142,7 +142,7 @@ export async function GET(req: Request) {
               id: myUser.id,
               name: myUser.name,
               email: myUser.email,
-              phone: myUser.phone || '0917-123-4567',
+              phone: myUser.phone || '09171234567',
               address: myUser.address || 'Barangay Onse, San Juan City',
               role: myUser.role,
               isVerified: myUser.isVerified,
@@ -307,7 +307,7 @@ export async function POST(req: Request) {
           id: user.id,
           name: user.name,
           email: user.email || identifier,
-          phone: user.phone || '0917-123-4567',
+          phone: user.phone || '09171234567',
           address: user.address || 'Barangay Onse, San Juan City',
           role,
           roleTitle,
@@ -370,7 +370,7 @@ export async function POST(req: Request) {
           id: user.id,
           name: user.name,
           email: user.email || targetEmail,
-          phone: user.phone || '0917-123-4567',
+          phone: user.phone || '09171234567',
           address: user.address || 'Barangay Onse, San Juan City',
           role,
           roleTitle,
@@ -404,7 +404,7 @@ export async function POST(req: Request) {
         data: {
           name,
           email,
-          phone: phone || '0917-000-0000',
+          phone: phone || '09170000000',
           address: address || 'Barangay Onse, San Juan City',
           password: hashedPassword,
           role: 'resident',
@@ -502,7 +502,7 @@ export async function POST(req: Request) {
           title: `Mobile App Request (#${created.trackingNumber})`,
           description: `${fullName} requested ${copies}x ${matchedDocType.name} via SmartOnse Android App.`,
           type: 'request',
-          targetRole: 'admin',
+          targetRole: 'staff',
           href: '/admin/requests',
         }),
         prisma.auditLog.create({

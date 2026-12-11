@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
-import { classifyArtaTransaction } from '@/lib/arta';
+import { canAccessModule } from '@/lib/rbac';
+import { classifyArtaTransaction, addWorkingDaysPh } from '@/lib/arta';
 import {
   getPhNowParts,
   phDateStart,
@@ -62,7 +62,7 @@ const LEGAL_BASIS_MAP: Record<string, { category: string; legalBasis: string }> 
 export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'reports')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }
@@ -389,8 +389,16 @@ export async function GET(req: Request) {
       });
     }
 
+    // Filter inhabitants based on time period (All Time returns complete registry; Day/Week/Month/Quarter/Year/Custom filters by registration date)
+    const filteredInhabitants = filterStart && filterEnd
+      ? allInhabitants.filter((inh) => {
+          const d = new Date(inh.createdAt);
+          return d >= filterStart! && d <= filterEnd!;
+        })
+      : allInhabitants;
+
     // Compile Population Report from BarangayInhabitant & Resident Registrations (City Hall Sub-Categories)
-    const totalPopulation = allInhabitants.length;
+    const totalPopulation = filteredInhabitants.length;
     let votersCount = 0;
     let nonVotersCount = 0;
     let homeownersCount = 0;
@@ -416,15 +424,17 @@ export async function GET(req: Request) {
     let employedCount = 0;
     let unemployedCount = 0;
     let headsOfFamilyCount = 0;
+    let declaredHeadMembersSum = 0;
+    let declaredHeadCount = 0;
 
     // Count members per household address to compute Number of Families & Members per Household
     const householdAddressCountMap = new Map<string, number>();
-    allInhabitants.forEach((inh) => {
+    filteredInhabitants.forEach((inh) => {
       const addrKey = `${inh.houseNumber || ''} ${inh.street}`.trim().toLowerCase() || inh.id;
       householdAddressCountMap.set(addrKey, (householdAddressCountMap.get(addrKey) || 0) + 1);
     });
 
-    const populationRecords = allInhabitants.map((inh) => {
+    const populationRecords = filteredInhabitants.map((inh) => {
       if (inh.isRegisteredVoter) votersCount++;
       else nonVotersCount++;
 
@@ -440,12 +450,19 @@ export async function GET(req: Request) {
         headsOfFamilyCount++;
       }
 
-      // Parse explicit family member count if encoded as Family:N, otherwise use household address count
+      // Parse explicit family member count if encoded as Family:N (declared by Head of the Family)
       const familyMatch = roleRaw.match(/Family:(\d+)/i);
       const addrKey = `${inh.houseNumber || ''} ${inh.street}`.trim().toLowerCase() || inh.id;
-      const familyMembersCount = familyMatch
-        ? Math.max(1, parseInt(familyMatch[1], 10))
-        : Math.max(1, householdAddressCountMap.get(addrKey) || 1);
+      const familyMembersCount = isHeadOfFamily
+        ? familyMatch
+          ? Math.max(1, parseInt(familyMatch[1], 10))
+          : Math.max(1, householdAddressCountMap.get(addrKey) || 1)
+        : undefined;
+
+      if (isHeadOfFamily && familyMatch) {
+        declaredHeadMembersSum += Math.max(1, parseInt(familyMatch[1], 10));
+        declaredHeadCount++;
+      }
 
       let housingCategory = 'Homeowner / Permanent Resident';
       if (roleLower.includes('commercial')) {
@@ -533,23 +550,34 @@ export async function GET(req: Request) {
       };
     });
 
-    const familiesCount = Math.max(headsOfFamilyCount, householdAddressCountMap.size, 1);
-    const avgMembersPerHousehold = Number((totalPopulation / familiesCount).toFixed(1));
+    const familiesCount = headsOfFamilyCount > 0 ? headsOfFamilyCount : householdAddressCountMap.size;
+    const declaredHouseholdMembersTotal = declaredHeadCount > 0 ? declaredHeadMembersSum : totalPopulation;
+    const avgMembersPerHousehold =
+      declaredHeadCount > 0
+        ? Number((declaredHeadMembersSum / declaredHeadCount).toFixed(1))
+        : familiesCount > 0
+          ? Number((totalPopulation / familiesCount).toFixed(1))
+          : 0;
 
     // Service Performance SLA & Satisfaction Metrics
     const ratedRequests = filteredRequests.filter((r) => typeof r.rating === 'number' && r.rating > 0);
     const avgSatisfactionRating = ratedRequests.length > 0
-      ? (ratedRequests.reduce((sum, r) => sum + (r.rating || 5), 0) / ratedRequests.length).toFixed(2)
-      : '4.90';
+      ? (ratedRequests.reduce((sum, r) => sum + (r.rating || 0), 0) / ratedRequests.length).toFixed(2)
+      : 'N/A';
     const slaCompliantCount = filteredRequests.filter((r) => {
-      if (r.status !== 'COMPLETED' || !r.updatedAt || !r.createdAt) return false;
-      const actualDays = (new Date(r.updatedAt).getTime() - new Date(r.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-      const targetDays = r.documentType?.processingDays || 2;
-      return actualDays <= targetDays + 0.5;
+      if (r.status !== 'COMPLETED' || !r.createdAt) return false;
+      const completedDate = r.completedAt || r.updatedAt;
+      if (!completedDate) return false;
+      const targetDays = classifyArtaTransaction(
+        r.documentType?.processingDays,
+        r.documentType?.code || r.documentType?.name
+      ).processingDays;
+      const deadline = addWorkingDaysPh(new Date(r.createdAt), targetDays);
+      return new Date(completedDate).getTime() <= deadline.getTime();
     }).length;
     const slaComplianceRate = totalCompleted > 0
       ? Math.min(100, Math.round((slaCompliantCount / totalCompleted) * 100))
-      : 100;
+      : null;
 
     return NextResponse.json({
       success: true,
@@ -588,6 +616,7 @@ export async function GET(req: Request) {
         voterPercentage: totalPopulation > 0 ? Math.round((votersCount / totalPopulation) * 100) : 0,
         familiesCount,
         headsOfFamilyCount,
+        declaredHouseholdMembersTotal,
         avgMembersPerHousehold,
         employedCount,
         unemployedCount,

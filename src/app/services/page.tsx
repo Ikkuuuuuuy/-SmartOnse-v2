@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { classifyArtaTransaction } from '@/lib/arta';
+import { Clock, ShieldCheck, Building2 } from 'lucide-react';
 
 export default function ServicesPage() {
   const { language, t } = useLanguage();
@@ -195,27 +196,66 @@ export default function ServicesPage() {
         </header>
 
         {/* ARTA Citizen's Charter Classification Legend (R.A. 11032) */}
-        <div className="mb-10 p-5 rounded-3xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800/50">
-              ARTA Citizen&apos;s Charter • R.A. 11032
-            </span>
-            <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">
-              {isFil ? 'Klasipikasyon ng Transaksyon ayon sa ARTA ng Barangay' : 'Barangay ARTA Transaction Classification'}
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
-              {isFil
-                ? 'Ang mga 1-araw na sertipiko at clearance ay nakategorya bilang Simple Transaction sa ilalim ng Anti-Red Tape Act (R.A. 11032).'
-                : 'Standard 1-day clearances and certificates are classified as Simple Transactions under the Anti-Red Tape Authority (ARTA / R.A. 11032).'}
-            </p>
+        <div className="mb-10 p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/50 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-3 py-1 rounded-full border border-blue-200 dark:border-blue-800/50">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                ARTA Citizen&apos;s Charter • R.A. 11032
+              </span>
+              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                {isFil ? 'Klasipikasyon ng Transaksyon ayon sa ARTA ng Barangay' : 'Barangay ARTA Transaction Classification'}
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {isFil
+                  ? 'Ang mga oras ng pagproseso ay binibilang sa mga working days (Lun–Biy, 8:00 AM–5:00 PM; hindi kasama ang Sabado, Linggo, at holiday).'
+                  : 'Processing timelines are counted in official working days (Mon–Fri, 8:00 AM–5:00 PM; excluding weekends and holidays).'}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0 text-[11px]">
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 font-bold">
-              Simple Transaction: 1 Working Day (Max 3 Days)
-            </span>
-            <span className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/50 text-blue-800 dark:text-blue-300 font-bold">
-              Complex Transaction: 2 Working Days (Max 7 Days)
-            </span>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wide text-emerald-900 dark:text-emerald-200">
+                    Simple Transaction
+                  </span>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                    1 WORKING DAY
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-800/85 dark:text-emerald-300/90 leading-relaxed">
+                  {isFil
+                    ? 'Barangay Clearance, Certificate of Residency, Certificate of Indigency, at First-Time Jobseeker Certificate.'
+                    : 'Barangay Clearance, Certificate of Residency, Certificate of Indigency, and First-Time Jobseeker Certificate.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/50 flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wide text-blue-900 dark:text-blue-200">
+                    Complex Transaction
+                  </span>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-600 text-white">
+                    2 WORKING DAYS
+                  </span>
+                </div>
+                <p className="text-[11px] text-blue-800/85 dark:text-blue-300/90 leading-relaxed">
+                  {isFil
+                    ? 'Barangay Business Clearance at komersyal na endorsement para sa San Juan City Hall.'
+                    : 'Barangay Business Clearance and commercial endorsement for San Juan City Hall.'}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 

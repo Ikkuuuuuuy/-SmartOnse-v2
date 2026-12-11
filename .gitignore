@@ -44,3 +44,5 @@ check_requests.ts
 ocr_strips.js
 public/*.png
 !public/images/*
+
+.env*

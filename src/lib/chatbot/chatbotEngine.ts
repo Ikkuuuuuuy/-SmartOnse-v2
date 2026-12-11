@@ -298,17 +298,39 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
   const asksHowTo = hasTerm(q, ['paano kumuha', 'paano mag-apply', 'paano mag apply', 'paano mag-request', 'paano mag request', 'how to apply', 'how to get', 'steps', 'proseso', 'online application']);
 
   // Determine target service from query or conversation context
+  const asksAssistancePurpose = hasTerm(q, [
+    'medical assistance',
+    'medical',
+    'hospital assistance',
+    'hospital',
+    'financial assistance',
+    'tulong medikal',
+    'tulong pinansyal',
+    'aics',
+    'malasakit',
+    'dswd',
+    'pao',
+    'legal aid',
+    'burial',
+    'mortuary',
+  ]);
   let targetService: string | null = null;
-  if (hasTerm(q, ['business clearance', 'business permit', 'negosyo', 'tindahan', 'commercial'])) {
+  if (hasTerm(q, ['business clearance', 'business permit', 'negosyo', 'tindahan', 'commercial', 'dti', 'sari-sari'])) {
     targetService = 'BUSINESS_CLEARANCE';
-  } else if (hasTerm(q, ['barangay clearance', 'clearance'])) {
-    targetService = 'BRGY_CLEARANCE';
-  } else if (hasTerm(q, ['indigency', 'medical assistance', 'financial assistance', 'pao', 'burial'])) {
-    targetService = 'CERT_INDIGENCY';
-  } else if (hasTerm(q, ['residency', 'paninirahan', 'bonafide resident', 'katibayan ng paninirahan'])) {
-    targetService = 'CERT_RESIDENCY';
-  } else if (hasTerm(q, ['jobseeker', 'first-time', '11261', 'unang trabaho', 'fresh grad'])) {
+  } else if (
+    hasTerm(q, ['jobseeker', 'first-time', 'first time', '11261', 'unang trabaho', 'fresh grad'])
+  ) {
     targetService = 'FIRST_TIME_JOBSEEKER';
+  } else if (hasTerm(q, ['indigency']) || asksAssistancePurpose) {
+    targetService = 'CERT_INDIGENCY';
+  } else if (
+    hasTerm(q, ['residency', 'paninirahan', 'bonafide resident', 'katibayan ng paninirahan', 'proof of address', 'meralco', 'maynilad', 'school enrollment'])
+  ) {
+    targetService = 'CERT_RESIDENCY';
+  } else if (
+    hasTerm(q, ['barangay clearance', 'clearance', 'nbi', 'police clearance', 'postal id', 'passport', 'lto', 'local employment', 'bank loan'])
+  ) {
+    targetService = 'BRGY_CLEARANCE';
   } else if (hasTerm(q, ['blotter', 'reklamo', 'sumbong', 'lupon', 'away', 'incident report', 'kaso'])) {
     targetService = 'DISPUTE_INQUIRY';
   } else if (hasTerm(q, ['cedula', 'community tax', 'ctc'])) {
@@ -421,7 +443,9 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
         'Voter Certificate o Barangay ID / Valid ID',
         'Hospital, School, o DSWD/PAO Referral Assessment',
       ]);
-      const lead = asksFee
+      const lead = asksAssistancePurpose
+        ? `🏥 **Para sa Medical, Hospital, Financial, Burial, o Legal Assistance**, ang kailangan mong i-request ay **Certificate of Indigency** *(100% LIBRE — Walang Bayad)*.\n\n`
+        : asksFee
         ? `✅ **Oo, 100% LIBRE (Walang Bayad)** ang **Certificate of Indigency** sa Barangay Onse.\n\n`
         : `📑 **Certificate of Indigency**\n\n• **Bayad:** **LIBRE (100% Free)**\n`;
 
@@ -429,9 +453,9 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
         reply:
           lead +
           `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
-          `• **Gamit:** Medical/Hospital assistance, Scholarship, DSWD, o PAO legal aid\n` +
+          `• **Gamit:** Medical/Hospital assistance (AICS/Malasakit), Financial assistance, Scholarship, DSWD, Burial, o PAO legal aid\n` +
           `• **Klasipikasyon (ARTA):** Simple Transaction (1 Working Day — R.A. 11032)\n\n` +
-          `👉 [Mag-apply Online](/portal/request)`,
+          `👉 [Mag-request ng Certificate of Indigency](/portal/request?type=CERT_INDIGENCY)`,
         category: 'services',
         suggestions: ['Requirements sa Barangay Clearance?', 'Requirements sa First-Time Jobseeker?', 'Paano mag-track ng request?'],
       };
@@ -461,16 +485,18 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
     // 3E. First-Time Jobseeker Certificate (R.A. 11261)
     if (targetService === 'FIRST_TIME_JOBSEEKER') {
       const reqList = getReqs('FIRST_TIME_JOBSEEKER', [
-        'Barangay Oath of Undertaking (pipirmahan sa Hall)',
-        'Valid School ID o PSA Birth Certificate',
+        '1–2 valid government-issued IDs na may Barangay Onse address (o PSA Birth Certificate + School/Photo ID para sa fresh graduates)',
+        'Barangay Oath of Undertaking (pipirmahan sa Barangay Hall — hindi kailangang ipa-notaryo)',
         'Proof of Barangay Onse Residency (at least 6 months)',
       ]);
 
       return {
         reply:
           `💼 **First-Time Jobseeker Certificate (R.A. 11261)**\n\n` +
-          `• **Bayad:** **LIBRE (100% Free)** – pati Barangay Clearance para sa unang trabaho\n` +
-          `• **Requirements:**\n  - ${reqList.join('\n  - ')}\n` +
+          `• **Bayad:** **LIBRE (100% Free)** — saklaw ang **1 free copy** once in a lifetime bawat covered government document (ang dagdag na kopya ng parehong dokumento ay may regular fee)\n` +
+          `• **Eligibility (R.A. 11261):**\n  - Filipino citizen na unang beses pa lang maghahanap ng trabaho (walang prior formal employment locally o abroad)\n  - Residente ng Barangay Onse nang hindi bababa sa **6 na buwan**\n  - Hindi benepisyaryo ng JobStart Program (R.A. 10869) o katulad na fee-exemption law\n` +
+          `• **What to Bring:**\n  - ${reqList.join('\n  - ')}\n` +
+          `• **Kung Kailangan sa Maraming Ahensya (NBI, Police, PSA):** Humingi ng **Certified True Copies (CTC)** na may stamp at pirma ng Barangay Hall, gamitin muna ang original sa mga photocopy-only agencies, o magpaliwanag sa Barangay Secretary kung kailangan ng dry-sealed originals.\n` +
           `• **Klasipikasyon (ARTA):** Simple Transaction (1 Working Day — R.A. 11032)\n\n` +
           `👉 [Mag-apply Online](/portal/request)`,
         category: 'services',
@@ -486,7 +512,7 @@ async function handleServicesQuery(q: string, historyTopic: string | null): Prom
           `Ang SmartOnse portal ay eksklusibong nakatuon sa pag-isyu ng mga opisyal na sertipiko at clearance (Barangay Clearance, Certificate of Residency, Certificate of Indigency, First-Time Jobseeker, at Business Clearance).\n\n` +
           `Para sa mga sumbong, alitan, o mga usaping pang-kapayapaan sa komunidad:\n` +
           `• **Personal na Pagsadya:** Mangyaring magtungo nang personal sa Barangay Onse Hall (Desk Officer / Lupong Tagapamayapa).\n` +
-          `• **24/7 Hotline sa Emergency at Insidente:** **(02) 8723-0011** / **0917-888-0011**\n\n` +
+          `• **24/7 Hotline sa Emergency at Insidente:** **(02) 8723-0011** / **09178880011**\n\n` +
           `👉 [Mag-apply ng Opisyal na Sertipiko](/portal/request)`,
         category: 'services',
         suggestions: ['Emergency Hotlines sa Onse?', 'Paano kumuha ng Barangay Clearance?'],
@@ -598,8 +624,8 @@ async function handleOfficialsQuery(q: string): Promise<ChatbotResponse | null> 
     'alba',
     'permato',
     'florano',
-    'gutierrez',
-    'gomez',
+    'teope',
+    'kanseko',
     'casao',
     'lorbes',
     'daradal',
@@ -625,8 +651,8 @@ async function handleOfficialsQuery(q: string): Promise<ChatbotResponse | null> 
 
     const asksCaptain = hasTerm(q, ['captain', 'kapitan', 'punong barangay', 'alba']) || (q.includes('chairman') && !q.includes('sk'));
     const asksSk = hasTerm(q, ['sk', 'permato', 'kabataan', 'youth']);
-    const asksSecretary = hasTerm(q, ['secretary', 'kalihim', 'gomez', 'sorio']);
-    const asksTreasurer = hasTerm(q, ['treasurer', 'ingat-yaman', 'gutierrez', 'bongalos']);
+    const asksSecretary = hasTerm(q, ['secretary', 'kalihim', 'kanseko', 'sorio']);
+    const asksTreasurer = hasTerm(q, ['treasurer', 'ingat-yaman', 'teope', 'bongalos']);
     const asksKagawad = hasTerm(q, ['kagawad', 'councilor', 'konsehal']);
 
     // Multi-intent: Both Barangay Captain AND SK (e.g., "Sino ang Barangay Captain at SK?")
@@ -638,8 +664,8 @@ async function handleOfficialsQuery(q: string): Promise<ChatbotResponse | null> 
           `  - *Komite:* Executive & Peace and Order\n` +
           `• **SK Chairperson:** Hon. John Michael D. Permato\n` +
           `  - *Komite:* Youth Leadership & Sports\n` +
-          `• **Barangay Secretary:** Maria Elena C. Gomez\n` +
-          `• **Barangay Treasurer:** Elena V. Gutierrez\n\n` +
+          `• **Barangay Secretary:** Leila L. Kanseko\n` +
+          `• **Barangay Treasurer:** Maria Nina Teope\n\n` +
           `👉 [Tingnan ang Lahat ng 20 Opisyal](/officials) | [SK Programs](/sk-programs)`,
         category: 'officials',
         suggestions: ['Sino ang mga Kagawad?', 'SK Programs at Kabataan?', 'Where is Barangay Onse located?'],
@@ -672,8 +698,8 @@ async function handleOfficialsQuery(q: string): Promise<ChatbotResponse | null> 
       return {
         reply:
           `📋 **Secretariat at Finance Officers ng Barangay Onse:**\n\n` +
-          `• **Barangay Secretary:** Maria Elena C. Gomez *(Secretariat & Administrative Records)*\n` +
-          `• **Barangay Treasurer:** Elena V. Gutierrez *(Finance, Budget & Appropriations)*\n` +
+          `• **Barangay Secretary:** Leila L. Kanseko *(Secretariat & Administrative Records)*\n` +
+          `• **Barangay Treasurer:** Maria Nina Teope *(Finance, Budget & Appropriations)*\n` +
           `• **SK Secretary:** Jonathan D. Sorio\n` +
           `• **SK Treasurer:** Michaelito Bongalos\n\n` +
           `👉 [Talaan ng mga Opisyal](/officials)`,
@@ -742,8 +768,8 @@ async function handleOfficialsQuery(q: string): Promise<ChatbotResponse | null> 
         `🏛️ **Pamunuan ng Barangay Onse (2023 – 2026):**\n\n` +
         `• **Punong Barangay:** Hon. Roberto B. Alba\n` +
         `• **SK Chairperson:** Hon. John Michael D. Permato\n` +
-        `• **Barangay Secretary:** Maria Elena C. Gomez\n` +
-        `• **Barangay Treasurer:** Elena V. Gutierrez\n\n` +
+        `• **Barangay Secretary:** Leila L. Kanseko\n` +
+        `• **Barangay Treasurer:** Maria Nina Teope\n\n` +
         `Kasama ang **7 Barangay Kagawad** at **7 SK Kagawad**.\n\n` +
         `👉 [Tingnan ang Kumpletong Talaan ng mga Opisyal](/officials)`,
       category: 'officials',
@@ -824,7 +850,7 @@ function handleLocationAndAboutQuery(q: string): ChatbotResponse | null {
       `• **Address:** 3 J.V. Panganiban St., Barangay Onse, San Juan City, Metro Manila 1500\n` +
       `• **Landmark:** Malapit sa N. Domingo St., J. Perez St., at LRT-2 J. Ruiz Station *(~5 minutong lakad)*\n` +
       `• **Oras ng Tanggapan:** Lunes – Biyernes, **8:00 AM – 5:00 PM** *(Bukas ang 24/7 Tanod/Emergency Desk kapag weekend)*\n` +
-      `• **Telepono:** (02) 8723-0011 / (02) 8123-4567 | Mobile: **0917-888-0011**\n\n` +
+      `• **Telepono:** (02) 8723-0011 / (02) 8123-4567 | Mobile: **09178880011**\n\n` +
       `👉 [Tingnan ang Mapa at Direksyon](/contact)`,
     category: 'location',
     suggestions: ['Emergency Hotlines sa Onse?', 'Requirements sa Barangay Clearance?', 'Sino ang Barangay Captain at SK?'],
@@ -1030,7 +1056,7 @@ function handleHealthAndEmergencyQuery(q: string): ChatbotResponse | null {
       reply:
         `🚨 **24/7 Emergency Hotlines – Barangay Onse & San Juan City:**\n\n` +
         `• **Barangay Onse Desk:** **(02) 8723-0011** / **(02) 8123-4567**\n` +
-        `• **Barangay Mobile:** **0917-888-0011**\n` +
+        `• **Barangay Mobile:** **09178880011**\n` +
         `• **San Juan Rescue (CDRRMO 24/7):** **(02) 8722-9837**\n` +
         `• **San Juan Police Station:** **(02) 8724-2509**\n` +
         `• **San Juan Fire Station:** **(02) 8723-9371**\n` +

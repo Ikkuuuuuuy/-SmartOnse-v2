@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { subscribeDocSync } from '@/lib/realtimeSync';
+import { playNotificationSound, unlockNotificationAudio } from '@/lib/notificationSound';
 
 export interface NotificationItem {
   id: string;
@@ -39,10 +40,24 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const knownIdsRef = useRef<Set<string>>(new Set());
+  const initializedUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const handleUnlock = () => unlockNotificationAudio();
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, []);
 
   const fetchNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([]);
+      knownIdsRef.current.clear();
+      initializedUserRef.current = null;
       return;
     }
     try {
@@ -50,7 +65,20 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.notifications)) {
-          setNotifications(data.notifications);
+          const incoming = data.notifications as NotificationItem[];
+          if (initializedUserRef.current !== user.id) {
+            knownIdsRef.current = new Set(incoming.map((n) => n.id));
+            initializedUserRef.current = user.id;
+          } else {
+            const hasNewUnread = incoming.some((n) => !n.read && !knownIdsRef.current.has(n.id));
+            for (const n of incoming) {
+              knownIdsRef.current.add(n.id);
+            }
+            if (hasNewUnread) {
+              playNotificationSound();
+            }
+          }
+          setNotifications(incoming);
         }
       }
     } catch (err) {

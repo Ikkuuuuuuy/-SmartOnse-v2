@@ -51,31 +51,31 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Executive & Peace and Order',
     term: '2023 - 2026',
-    contact: '0917-888-0011',
+    contact: '09178880011',
     email: 'captain@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Chairman.webp',
   },
   {
     id: 'OFF-01B',
-    name: 'Elena V. Gutierrez',
+    name: 'Maria Nina Teope',
     position: 'Barangay Treasurer',
     category: 'barangay',
     committee: 'Finance, Budget & Appropriations',
     term: '2023 - 2026',
-    contact: '0917-888-0029',
+    contact: '09178880029',
     email: 'treasurer@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/barangay-onse-seal.png',
   },
   {
     id: 'OFF-01C',
-    name: 'Maria Elena C. Gomez',
+    name: 'Leila L. Kanseko',
     position: 'Barangay Secretary',
     category: 'barangay',
     committee: 'Secretariat & Administrative Records',
     term: '2023 - 2026',
-    contact: '0917-888-0030',
+    contact: '09178880030',
     email: 'secretary@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/barangay-onse-seal.png',
@@ -87,7 +87,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Committee on Public Works',
     term: '2023 - 2026',
-    contact: '0917-888-0012',
+    contact: '09178880012',
     email: 'kagawad.florano@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Dan.webp',
@@ -99,7 +99,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Committee on Health & Sanitation',
     term: '2023 - 2026',
-    contact: '0917-888-0013',
+    contact: '09178880013',
     email: 'kagawad.casao@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Zenaida.webp',
@@ -111,7 +111,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Committee on Cleanliness & Environment',
     term: '2023 - 2026',
-    contact: '0917-888-0014',
+    contact: '09178880014',
     email: 'kagawad.lorbes@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Ryan.webp',
@@ -123,7 +123,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Committee on Ways and Means',
     term: '2023 - 2026',
-    contact: '0917-888-0015',
+    contact: '09178880015',
     email: 'kagawad.daradal@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/JM.webp',
@@ -135,7 +135,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'barangay',
     committee: 'Committee on Peace and Order',
     term: '2023 - 2026',
-    contact: '0917-888-0016',
+    contact: '09178880016',
     email: 'kagawad.deniega@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Federico.webp',
@@ -147,7 +147,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'sk',
     committee: 'Youth Leadership & Sports Development',
     term: '2023 - 2026',
-    contact: '0917-888-0019',
+    contact: '09178880019',
     email: 'sk.permato@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Permato.webp',
@@ -159,7 +159,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'sk',
     committee: 'Youth Budget & Appropriations',
     term: '2023 - 2026',
-    contact: '0917-888-0020',
+    contact: '09178880020',
     email: 'sk.bongalos@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Bongalos.webp',
@@ -171,7 +171,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'sk',
     committee: 'Youth Records & Secretariat',
     term: '2023 - 2026',
-    contact: '0917-888-0021',
+    contact: '09178880021',
     email: 'sk.sorio@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Sorio.webp',
@@ -183,7 +183,7 @@ const DEPRECATED_OFFICIALS: OfficialItem[] = [
     category: 'sk',
     committee: 'Committee on Health & Nutrition',
     term: '2023 - 2026',
-    contact: '0917-888-0022',
+    contact: '09178880022',
     email: 'sk.reyes@onse.gov.ph',
     status: 'ACTIVE',
     avatar: '/images/Mybaby.webp',
@@ -335,7 +335,7 @@ export default function AdminOfficialsPage() {
     // Strict numeric validation: phone number cannot contain letters
     const digits = addForm.contact.replace(/\D/g, '');
     if (/[a-zA-Z]/.test(addForm.contact) || (addForm.contact.trim() && digits.length < 7)) {
-      alert('Invalid Contact Number: Please enter numeric phone digits only (e.g., 0917-888-0000 or 09171234567). Letters are not allowed.');
+      alert('Invalid Contact Number: Please enter numeric phone digits only (e.g., 09178880000 or 09171234567). Letters are not allowed.');
       return;
     }
 
@@ -373,7 +373,7 @@ export default function AdminOfficialsPage() {
     // Strict numeric validation
     const digits = editingOfficial.contact.replace(/\D/g, '');
     if (/[a-zA-Z]/.test(editingOfficial.contact) || (editingOfficial.contact.trim() && digits.length < 7)) {
-      alert('Invalid Contact Number: Please enter numeric phone digits only (e.g., 0917-888-0000). Letters are not allowed.');
+      alert('Invalid Contact Number: Please enter numeric phone digits only (e.g., 09178880000). Letters are not allowed.');
       return;
     }
 
@@ -752,10 +752,10 @@ export default function AdminOfficialsPage() {
                       const cleaned = e.target.value.replace(/[^0-9+-]/g, '');
                       setAddForm({ ...addForm, contact: cleaned });
                     }}
-                    placeholder="0917-888-0000"
+                    placeholder="09178880000"
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-[#9C2007]"
                   />
-                  <p className="text-[10px] text-slate-400">Numbers only (e.g., 0917-888-0000)</p>
+                  <p className="text-[10px] text-slate-400">Numbers only (e.g., 09178880000)</p>
                 </div>
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">Term Period</label>
@@ -935,7 +935,7 @@ export default function AdminOfficialsPage() {
                     }}
                     className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/60 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#9C2007]"
                   />
-                  <p className="text-[10px] text-slate-400">Numbers only (e.g., 0917-888-0000)</p>
+                  <p className="text-[10px] text-slate-400">Numbers only (e.g., 09178880000)</p>
                 </div>
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">Term Period</label>

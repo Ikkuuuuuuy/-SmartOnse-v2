@@ -134,14 +134,12 @@ export async function POST(req: Request) {
 
     const role = normalizeRole(sessionUser.role);
     const canPost =
-      role === ROLES.SUPER_ADMIN ||
-      role === ROLES.BARANGAY_CAPTAIN ||
       role === ROLES.SK_CHAIRPERSON ||
       role === ROLES.SK_COUNCILOR;
 
     if (!canPost) {
       return NextResponse.json(
-        { error: 'Forbidden: Only SK Officials and Council Leaders can publish posts.' },
+        { error: 'Forbidden: Only Sangguniang Kabataan (SK) Officials can publish posts.' },
         { status: 403 }
       );
     }

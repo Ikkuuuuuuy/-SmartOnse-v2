@@ -216,11 +216,8 @@ export default function TransparencyPage() {
     <div className="min-h-screen bg-[#FDF8F6] dark:bg-[#070D18] text-slate-900 dark:text-slate-100 pt-28 md:pt-36 pb-24 px-4 sm:px-6 lg:px-8 font-sans transition-colors duration-200">
       <div className="max-w-7xl mx-auto space-y-10">
 
-        {/* Minimalist Header Section (Badge removed as requested) */}
+        {/* Minimalist Header Section */}
         <header className="text-center space-y-3 max-w-3xl mx-auto">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#9C2007] dark:text-rose-400">
-            Barangay Onse • San Juan City
-          </p>
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 dark:text-white tracking-tight uppercase">
             Transparency <span className="text-[#9C2007] dark:text-rose-500">Board</span>
           </h1>
@@ -231,7 +228,7 @@ export default function TransparencyPage() {
         </header>
 
         {/* Civic Metrics Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
           <div className="bg-white/90 dark:bg-[#0E1B33]/80 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-blue-900/40 shadow-xs">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
               Total Disclosures
@@ -268,17 +265,6 @@ export default function TransparencyPage() {
             </span>
           </div>
 
-          <div className="bg-white/90 dark:bg-[#0E1B33]/80 backdrop-blur-md p-5 rounded-2xl border border-slate-200 dark:border-blue-900/40 shadow-xs">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-              Public Accessibility
-            </span>
-            <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-              100%
-            </div>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-              Open to all constituents
-            </span>
-          </div>
         </div>
 
         {/* Filter and Control Bar */}

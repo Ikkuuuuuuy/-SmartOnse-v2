@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
+import { canAccessModule } from '@/lib/rbac';
 import {
   getPhNowParts,
   phDateStart,
@@ -29,7 +29,7 @@ const DEFAULT_COLOR = '#64748B';
 export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'reports')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }

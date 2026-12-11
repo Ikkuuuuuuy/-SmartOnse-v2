@@ -26,9 +26,9 @@ function maskName(name: string): string {
 
 function maskPhone(phone: string | null): string {
   if (!phone || phone === 'Unprovided' || phone.trim() === '') return '—';
-  const clean = phone.replace(/\s+/g, '');
+  const clean = phone.replace(/[\s-]/g, '');
   if (clean.length >= 7) {
-    return `${clean.slice(0, 4)}-***-${clean.slice(-2)}`;
+    return `${clean.slice(0, 4)}***${clean.slice(-2)}`;
   }
   return clean || '—';
 }
@@ -67,6 +67,13 @@ export async function GET(req: Request) {
       }
 
       const isPrivileged = sessionUser && (isAdminUser(sessionUser.role) || sessionUser.id === documentRequest.userId);
+      const auditLogs = isPrivileged
+        ? await prisma.auditLog.findMany({
+            where: { details: { contains: documentRequest.trackingNumber } },
+            orderBy: { timestamp: 'asc' },
+            take: 30,
+          })
+        : [];
 
       return NextResponse.json(
         {
@@ -87,6 +94,17 @@ export async function GET(req: Request) {
             pickupDate: documentRequest.pickupDate,
             createdAt: documentRequest.createdAt.toISOString(),
             updatedAt: documentRequest.updatedAt.toISOString(),
+            processingAt: documentRequest.processingAt ? documentRequest.processingAt.toISOString() : null,
+            readyAt: documentRequest.readyAt ? documentRequest.readyAt.toISOString() : null,
+            completedAt: documentRequest.completedAt ? documentRequest.completedAt.toISOString() : null,
+            rejectedAt: documentRequest.rejectedAt ? documentRequest.rejectedAt.toISOString() : null,
+            auditTrail: auditLogs.map((l) => ({
+              id: l.id,
+              action: l.action,
+              actor: l.actor,
+              details: l.details,
+              timestamp: l.timestamp.toISOString(),
+            })),
           },
         },
         { headers: NO_CACHE_HEADERS }
@@ -214,22 +232,32 @@ export async function POST(req: Request) {
     interface RequestedItem {
       documentTypeCode: string;
       copies: number;
+      purpose?: string;
     }
 
     let itemsToProcess: RequestedItem[] = [];
 
+    const getMaxCopiesForDoc = (code: string) => (code === 'FIRST_TIME_JOBSEEKER' ? 1 : 3);
+
     if (Array.isArray(data.items) && data.items.length > 0) {
       itemsToProcess = data.items
-        .map((it: any) => ({
-          documentTypeCode: String(it.documentTypeCode || it.code || '').trim(),
-          copies: Math.min(5, Math.max(1, parseInt(it.copies, 10) || 1)), // 1 to 5 copies per document type
-        }))
+        .map((it: any) => {
+          const documentTypeCode = String(it.documentTypeCode || it.code || '').trim();
+          const maxCopies = getMaxCopiesForDoc(documentTypeCode);
+          return {
+            documentTypeCode,
+            copies: Math.min(maxCopies, Math.max(1, parseInt(it.copies, 10) || 1)),
+            purpose: it.purpose ? String(it.purpose).trim() : undefined,
+          };
+        })
         .filter((it: RequestedItem) => it.documentTypeCode);
     } else if (data.documentTypeCode) {
+      const documentTypeCode = String(data.documentTypeCode).trim();
+      const maxCopies = getMaxCopiesForDoc(documentTypeCode);
       itemsToProcess = [
         {
-          documentTypeCode: String(data.documentTypeCode).trim(),
-          copies: Math.min(5, Math.max(1, parseInt(data.copies, 10) || 1)),
+          documentTypeCode,
+          copies: Math.min(maxCopies, Math.max(1, parseInt(data.copies, 10) || 1)),
         },
       ];
     }
@@ -241,13 +269,6 @@ export async function POST(req: Request) {
     // Calculate total copies across all requested certificates
     const totalCopies = itemsToProcess.reduce((sum, item) => sum + item.copies, 0);
 
-    if (totalCopies > 5) {
-      return NextResponse.json(
-        { error: 'Policy Limit: A maximum of 5 total certificate copies can be requested in a single submission.' },
-        { status: 400 }
-      );
-    }
-
     if (resolvedUserId) {
       const activeRequestsCount = await prisma.documentRequest.count({
         where: {
@@ -255,11 +276,11 @@ export async function POST(req: Request) {
           status: { in: ['PENDING', 'PROCESSING', 'READY_FOR_PICKUP'] },
         },
       });
-      if (activeRequestsCount + totalCopies > 5) {
-        const remaining = Math.max(0, 5 - activeRequestsCount);
+      if (activeRequestsCount + totalCopies > 15) {
+        const remaining = Math.max(0, 15 - activeRequestsCount);
         return NextResponse.json(
           {
-            error: `Policy Limit: You currently have ${activeRequestsCount} active in-progress request(s). You can only request up to ${remaining} more copy/copies (maximum of 5 active in-progress requests at any time).`,
+            error: `Policy Limit: You currently have ${activeRequestsCount} active processing request(s). You can only request up to ${remaining} more copy/copies (maximum of 15 active processing requests at any time).`,
           },
           { status: 429 }
         );
@@ -329,7 +350,7 @@ export async function POST(req: Request) {
                 : 'Unprovided',
             email: data.email || null,
             address: data.address || 'Barangay Onse, San Juan City',
-            purpose: (data.purpose || 'Official Document Request') + copyRemark,
+            purpose: (item.purpose || data.purpose || 'Official Document Request') + copyRemark,
             civilStatus: data.civilStatus || 'Single',
             yearsOfResidency: Number(data.yearsOfResidency) || 1,
             userId: resolvedUserId,
@@ -337,6 +358,15 @@ export async function POST(req: Request) {
           },
           include: {
             documentType: true,
+          },
+        });
+
+        await prisma.auditLog.create({
+          data: {
+            action: 'REQUEST_FILED',
+            actor: created.fullName,
+            details: `Application ${created.trackingNumber} (${created.documentType.name}) filed by ${created.fullName}.`,
+            ip: req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1',
           },
         });
 
@@ -359,12 +389,12 @@ export async function POST(req: Request) {
     const primaryTracking = trackingList[0] || 'ONSE-2026-0000';
     const docSummary = breakdown.map((b) => `${b.copies}x ${b.name}`).join(', ');
 
-    // 1. Real-time notification for Barangay Staff & Admin
+    // 1. Real-time notification for Barangay Secretary & Desk Staff
     await createNotification({
       title: `New Certificate Request (${totalCopies} ${totalCopies === 1 ? 'Copy' : 'Copies'})`,
       description: `${data.fullName || 'Resident'} submitted ${docSummary} (${trackingList.join(', ')}).`,
       type: 'request',
-      targetRole: 'admin',
+      targetRole: 'staff',
       href: '/admin/requests',
     });
 

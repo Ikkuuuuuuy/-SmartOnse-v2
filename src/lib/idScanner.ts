@@ -47,6 +47,7 @@ export interface ScanResult {
 }
 
 export const SUPPORTED_ID_TYPES: Record<string, { label: string; isSchool: boolean; isGovt: boolean }> = {
+  VALID_ID: { label: 'Valid Government / School / Photo ID', isSchool: false, isGovt: true },
   PHILSYS: { label: 'PhilSys National ID (Philippine Identification Card)', isSchool: false, isGovt: true },
   DRIVERS_LICENSE: { label: "LTO Driver's License", isSchool: false, isGovt: true },
   PASSPORT: { label: 'Philippine Passport (DFA)', isSchool: false, isGovt: true },
@@ -132,8 +133,8 @@ export function scanIdentityDocument(input: ScanInput): ScanResult {
   const detectedFeatures: string[] = [];
   let confidenceScore = 80;
 
-  const idTypeKey = input.idType || 'OTHER_VALID_ID';
-  const typeConfig = SUPPORTED_ID_TYPES[idTypeKey] || SUPPORTED_ID_TYPES.OTHER_VALID_ID;
+  const idTypeKey = input.idType || 'VALID_ID';
+  const typeConfig = SUPPORTED_ID_TYPES[idTypeKey] || SUPPORTED_ID_TYPES.VALID_ID;
   const isSchoolId = typeConfig.isSchool;
 
   // 1. File inspection & Meme / Junk detection

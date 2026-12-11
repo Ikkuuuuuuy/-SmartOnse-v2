@@ -14,9 +14,10 @@ model User {
   email         String?             @unique
   password      String?
   role          String              @default("resident") // super_admin, barangay_captain, barangay_councilor, sk_chairperson, sk_councilor, staff, resident
-  phone         String?
-  address       String?
-  isVerified    Boolean             @default(false)
+  phone            String?
+  address          String?
+  emergencyContact String?
+  isVerified       Boolean             @default(false)
   avatarUrl     String?
   mfaEnabled    Boolean             @default(false)
   mfaOtp        String?
@@ -111,11 +112,15 @@ model DocumentRequest {
   yearsOfResidency Int          @default(1)
   status         String         @default("PENDING") // PENDING, PROCESSING, READY_FOR_PICKUP, COMPLETED, REJECTED
   remarks        String?
-  pickupDate     DateTime?
-  rating         Int?
+  pickupDate      DateTime?
+  processingAt    DateTime?
+  readyAt         DateTime?
+  completedAt     DateTime?
+  rejectedAt      DateTime?
+  rating          Int?
   feedbackComment String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
 
 model Appointment {

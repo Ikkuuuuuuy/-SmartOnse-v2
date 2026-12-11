@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { getPhNowParts } from '@/lib/ph-time';
 
 const PH_TIMEZONE = 'Asia/Manila';
 const PH_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -50,7 +51,7 @@ export function formatPickupDeadline(deadline: Date | string): string {
  * Format: ONSE-YYYY-XXXX (e.g. ONSE-2026-0829, ONSE-2026-0830, ONSE-2026-0831)
  */
 export async function getNextSequentialTrackingNumber(count: number = 1): Promise<string[]> {
-  const currentYear = new Date().getFullYear();
+  const currentYear = getPhNowParts().year;
   const prefix = `ONSE-${currentYear}-`;
 
   // Fetch all existing tracking numbers for current year

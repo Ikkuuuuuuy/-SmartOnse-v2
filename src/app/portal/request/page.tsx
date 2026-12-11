@@ -4,8 +4,8 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNotifications } from '@/contexts/NotificationContext';
 import { formatPhDateTime } from '@/lib/ph-time';
+import { formatMobileNoHyphens } from '@/lib/phone';
 import { broadcastDocSync } from '@/lib/realtimeSync';
 import { 
   FileText, 
@@ -33,6 +33,8 @@ interface CertificateType {
   description?: string;
 }
 
+const getMaxCopiesForDoc = (code: string) => (code === 'FIRST_TIME_JOBSEEKER' ? 1 : 3);
+
 const DOC_TYPES: CertificateType[] = [
   { code: 'BRGY_CLEARANCE', name: 'Barangay Clearance', fee: '₱50.00', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'General clearance for employment, postal ID, bank, or NBI application.' },
   { code: 'CERT_RESIDENCY', name: 'Certificate of Residency', fee: '₱30.00', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'Official verification that you are a bonafide resident of Barangay Onse.' },
@@ -40,6 +42,55 @@ const DOC_TYPES: CertificateType[] = [
   { code: 'FIRST_TIME_JOBSEEKER', name: 'First-Time Jobseeker Certificate', fee: 'FREE (R.A. 11261)', time: 'Simple Transaction (1 Working Day)', artaClassification: 'Simple Transaction', description: 'Statutory fee exemption for pre-employment requirements under RA 11261.' },
   { code: 'BUSINESS_CLEARANCE', name: 'Barangay Business Clearance', fee: '₱250.00', time: 'Complex Transaction (2 Working Days)', artaClassification: 'Complex Transaction', description: 'Commercial clearance endorsement for San Juan City Hall business permit.' },
 ];
+
+const DOC_PURPOSES_MAP: Record<string, string[]> = {
+  BRGY_CLEARANCE: [
+    'Local Employment',
+    'NBI Clearance Application',
+    'Police Clearance Application',
+    'Postal ID Application',
+    'Government ID Application',
+    'Bank Account Opening',
+    'Bank Loan Application',
+    'Passport Application',
+    "Driver's License Application (LTO)",
+    'Board Examination Requirement',
+  ],
+  CERT_RESIDENCY: [
+    'Bank Account Opening',
+    'School Enrollment',
+    'School Transfer Application',
+    'Scholarship Application',
+    'Meralco Electric Connection',
+    'Maynilad Water Connection',
+    'Voter Registration',
+    'Employment Verification',
+  ],
+  CERT_INDIGENCY: [
+    'Medical Assistance',
+    'Hospital Bill Assistance (Malasakit Center)',
+    'DSWD AICS Financial Assistance',
+    'Educational Financial Assistance',
+    'Scholarship Application',
+    'Burial Assistance',
+    'Free Legal Assistance (PAO)',
+    'Senior Citizen Financial Assistance',
+    'PWD Financial Assistance',
+  ],
+  FIRST_TIME_JOBSEEKER: [
+    'First-Time Local Employment (R.A. 11261)',
+    'First-Time NBI Clearance Fee Waiver',
+    'First-Time Police Clearance Fee Waiver',
+    'Government Job Application',
+  ],
+  BUSINESS_CLEARANCE: [
+    'New Business Permit Application',
+    'Business Permit Renewal',
+    'DTI Business Registration',
+    'SEC Business Registration',
+    'Sari-Sari Store Operation',
+  ],
+};
 
 function parseFee(feeStr: string): number {
   if (feeStr.toUpperCase().includes('FREE')) return 0;
@@ -102,7 +153,6 @@ function RequestContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, updateUser, isLoading } = useAuth();
-  const { addNotification } = useNotifications();
 
   const [availableDocTypes, setAvailableDocTypes] = useState<CertificateType[]>(DOC_TYPES);
 
@@ -117,7 +167,26 @@ function RequestContent() {
   const [contactNumber, setContactNumber] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [purpose, setPurpose] = useState('');
+  const [selectedPurposes, setSelectedPurposes] = useState<Record<string, string>>({});
+  const [customPurposes, setCustomPurposes] = useState<Record<string, string>>({});
+
+  const selectedDocEntries = useMemo(() => {
+    return Object.entries(selectedItems)
+      .filter(([, count]) => count > 0)
+      .map(([code, copies]) => ({
+        code,
+        copies,
+        doc: DOC_TYPES.find((d) => d.code === code),
+      }));
+  }, [selectedItems]);
+
+  const getResolvedPurposeForCode = (code: string): string => {
+    const chosen = selectedPurposes[code] || '';
+    if (chosen === 'OTHERS') {
+      return (customPurposes[code] || '').trim();
+    }
+    return chosen.trim();
+  };
   const [civilStatus, setCivilStatus] = useState('Single');
   const [years, setYears] = useState('2');
   const [loading, setLoading] = useState(false);
@@ -164,7 +233,7 @@ function RequestContent() {
     if (user) {
       setFullName(user.name || '');
       setEmail(user.email || '');
-      setContactNumber(user.phone || '');
+      setContactNumber(formatMobileNoHyphens(user.phone || ''));
       setAddress(user.address || 'Lt. Artiaga St., Barangay Onse, San Juan City');
     }
   }, [user]);
@@ -201,11 +270,6 @@ function RequestContent() {
       if (next[code]) {
         delete next[code];
       } else {
-        const currentTotal = Object.values(prev).reduce((sum, n) => sum + n, 0);
-        if (currentTotal >= 5) {
-          setErrorMessage('Policy Limit: You can only select up to 5 total certificate copies across all document types.');
-          return prev;
-        }
         setErrorMessage(null);
         next[code] = 1;
       }
@@ -214,11 +278,15 @@ function RequestContent() {
   };
 
   const handleIncrementCopies = (code: string) => {
+    const maxCopies = getMaxCopiesForDoc(code);
     setSelectedItems((prev) => {
       const current = prev[code] || 0;
-      const currentTotal = Object.values(prev).reduce((sum, n) => sum + n, 0);
-      if (current >= 5 || currentTotal >= 5) {
-        setErrorMessage('Policy Limit: Maximum of 5 total certificate copies allowed per submission.');
+      if (current >= maxCopies) {
+        setErrorMessage(
+          code === 'FIRST_TIME_JOBSEEKER'
+            ? 'Legal Limit (R.A. 11261): First-Time Jobseeker Certificate is strictly limited to 1 free copy only.'
+            : 'Policy Limit: Maximum of 3 copies allowed per document type.'
+        );
         return prev;
       }
       setErrorMessage(null);
@@ -302,13 +370,31 @@ function RequestContent() {
       return;
     }
 
+    for (const entry of selectedDocEntries) {
+      const pVal = getResolvedPurposeForCode(entry.code);
+      if (!pVal) {
+        const docLabel = entry.doc?.name || entry.code;
+        setErrorMessage(
+          selectedPurposes[entry.code] === 'OTHERS'
+            ? `Please specify your custom purpose for ${docLabel}.`
+            : `Please select a purpose of request for ${docLabel}.`
+        );
+        return;
+      }
+    }
+
     setLoading(true);
     setErrorMessage(null);
 
     try {
-      const itemsPayload = Object.entries(selectedItems)
-        .filter(([, count]) => count > 0)
-        .map(([code, copies]) => ({ documentTypeCode: code, copies }));
+      const itemsPayload = selectedDocEntries.map(({ code, copies }) => ({
+        documentTypeCode: code,
+        copies,
+        purpose: getResolvedPurposeForCode(code) || 'Official Document Application',
+      }));
+
+      const fallbackSummaryPurpose =
+        itemsPayload.map((it) => it.purpose).filter(Boolean).join('; ') || 'Official Document Application';
 
       const res = await fetch('/api/documents', {
         method: 'POST',
@@ -316,10 +402,10 @@ function RequestContent() {
         body: JSON.stringify({
           items: itemsPayload,
           fullName: user?.name || fullName || 'Citizen Applicant',
-          contactNumber: contactNumber || user?.phone || '',
+          contactNumber: formatMobileNoHyphens(contactNumber || user?.phone || ''),
           email: user?.email || email || '',
           address: user?.address || address || 'Barangay Onse, San Juan City',
-          purpose: purpose || 'Official Document Application',
+          purpose: fallbackSummaryPurpose,
           civilStatus,
           yearsOfResidency: Number(years) || 1,
           userId: user?.id || null,
@@ -336,16 +422,6 @@ function RequestContent() {
         type: 'NEW_REQUEST',
         trackingNumber: data.trackingNumbers?.[0],
         status: 'PENDING',
-      });
-
-      // Notification for admin desk
-      const itemSummary = computation.itemsList.map((i) => `${i.name} (${i.copies}x)`).join(', ');
-      addNotification({
-        title: `New Certificate Applications (${data.totalCopies} copies)`,
-        description: `${fullName || user?.name || 'Citizen'} submitted ${itemSummary}. Tracking codes: ${data.trackingNumbers.join(', ')}.`,
-        type: 'request',
-        targetRole: 'admin',
-        href: '/admin/requests',
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error submitting request';
@@ -474,7 +550,8 @@ function RequestContent() {
               type="button"
               onClick={() => {
                 setSuccessData(null);
-                setPurpose('');
+                setSelectedPurposes({});
+                setCustomPurposes({});
                 setSelectedItems({ BRGY_CLEARANCE: 1 });
               }}
               className="flex-1 py-3 bg-slate-100 dark:bg-[#152747] hover:bg-slate-200 dark:hover:bg-[#1C335C] text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs uppercase cursor-pointer transition text-center"
@@ -498,7 +575,7 @@ function RequestContent() {
             Citizen E-Services &bull; R.A. 11032
           </span>
           <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
-            Request Official Certificates
+            Request Certificates
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
             Select one or multiple certificates, specify the number of copies needed, and view live fee calculations before filing.
@@ -557,13 +634,13 @@ function RequestContent() {
             </p>
             <ul className="list-disc pl-4 space-y-0.5">
               <li>
-                <strong>Active Request Limit:</strong> Residents are limited to a maximum of <strong>5 total active in-progress requests</strong> at any time across all certificate types combined (Pending, Processing, and Ready for Pickup).
+                <strong>Per-Document Copy Limit:</strong> You may request up to <strong>3 copies max per document type</strong> for standard certificates (Clearance, Residency, Indigency, Business Clearance).
               </li>
               <li>
-                <strong>Batch Copy Limit:</strong> You may request up to <strong>5 total copies per submission</strong> (e.g., 3 Barangay Clearances + 2 Certificates of Indigency).
+                <strong>First-Time Jobseeker (R.A. 11261):</strong> Strictly limited to <strong>1 free copy only</strong> (once in a lifetime).
               </li>
               <li>
-                <strong>RBI Verification:</strong> All applications are verified against the Barangay Registry of Inhabitants (RBI). Fictitious submissions or abuse are archived and flagged.
+                <strong>Specific Purpose &amp; RBI Verification:</strong> Every selected certificate requires a specific stated purpose and is verified against the Barangay Registry of Inhabitants (RBI).
               </li>
             </ul>
           </div>
@@ -583,8 +660,9 @@ function RequestContent() {
               <label className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                 1. Select Certificates &amp; Number of Copies *
               </label>
-              <span className={`text-[11px] font-bold ${computation.totalCopiesCount >= 5 ? 'text-[#9C2007] dark:text-rose-400' : 'text-slate-400'}`}>
-                {computation.totalCopiesCount} / 5 {computation.totalCopiesCount === 1 ? 'Copy' : 'Copies'} Selected
+              <span className="text-[11px] font-bold text-[#9C2007] dark:text-rose-400">
+                {selectedDocEntries.length} {selectedDocEntries.length === 1 ? 'Document' : 'Documents'} • {computation.totalCopiesCount}{' '}
+                {computation.totalCopiesCount === 1 ? 'Copy' : 'Copies'} Selected
               </span>
             </div>
 
@@ -592,6 +670,7 @@ function RequestContent() {
               {availableDocTypes.map((type) => {
                 const copies = selectedItems[type.code] || 0;
                 const isSelected = copies > 0;
+                const maxCopies = getMaxCopiesForDoc(type.code);
                 const unitFee = parseFee(type.fee);
                 const subtotal = unitFee * copies;
 
@@ -638,7 +717,10 @@ function RequestContent() {
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {type.description || `ARTA Classification: ${type.time}`}
+                            {type.description || `ARTA Classification: ${type.time}`}{' '}
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">
+                              • {maxCopies === 1 ? 'Max 1 copy (R.A. 11261)' : 'Max 3 copies'}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -662,9 +744,9 @@ function RequestContent() {
                             <button
                               type="button"
                               onClick={() => handleIncrementCopies(type.code)}
-                              disabled={copies >= 5}
+                              disabled={copies >= maxCopies}
                               className="px-2.5 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152747] transition cursor-pointer disabled:opacity-30"
-                              title="Increase copies (Max 5)"
+                              title={`Increase copies (Max ${maxCopies})`}
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -688,6 +770,24 @@ function RequestContent() {
                         </button>
                       )}
                     </div>
+                    {type.code === 'FIRST_TIME_JOBSEEKER' && isSelected && (
+                      <div className="mt-3 pt-3 border-t border-[#9C2007]/15 dark:border-rose-500/20 text-[11px] text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
+                        <p className="font-bold text-[#9C2007] dark:text-rose-400 uppercase tracking-wide text-[10px]">
+                          R.A. 11261 Eligibility, Requirements &amp; Copy Ruling
+                        </p>
+                        <ul className="list-disc pl-4 space-y-1">
+                          <li>
+                            <strong>Eligibility:</strong> Must be a <strong>Filipino citizen</strong> looking for work for the very first time (no prior formal employment locally or abroad), a Barangay Onse resident for at least <strong>6 months</strong>, and <strong>not</strong> a JobStart (R.A. 10869) or similar fee-exemption beneficiary.
+                          </li>
+                          <li>
+                            <strong>What to Bring to the Barangay Hall:</strong> <strong>1–2 valid government-issued IDs</strong> showing your current Barangay Onse address (or <strong>PSA Birth Certificate + school/photo ID</strong> for fresh graduates), and sign the <strong>Oath of Undertaking</strong> in front of a barangay official (no notarization required).
+                          </li>
+                          <li>
+                            <strong>If You Need Multiple Copies:</strong> R.A. 11261 strictly covers <strong>1 free copy</strong> per covered government document once in a lifetime (extra copies of the same document are charged the regular fee). If submitting to multiple agencies (e.g., NBI, Police, PSA), ask the Barangay Hall to stamp and sign photocopies as <strong>Certified True Copies (CTC)</strong>, use photocopies for agencies that only inspect the original, or explain upfront to the Barangay Secretary if multiple agencies require dry-sealed originals.
+                          </li>
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -774,7 +874,7 @@ function RequestContent() {
                   readOnly
                   disabled
                   value={contactNumber}
-                  placeholder="0917-xxx-xxxx"
+                  placeholder="09171234567 or +63 9171234567"
                   className="w-full px-3.5 py-2.5 bg-slate-100/90 dark:bg-[#0B1528] border border-slate-200 dark:border-blue-900/40 rounded-xl font-mono text-slate-600 dark:text-slate-300 font-medium cursor-not-allowed select-none opacity-90 shadow-2xs"
                 />
               </div>
@@ -813,18 +913,77 @@ function RequestContent() {
                 />
               </div>
 
-              <div className="space-y-1 sm:col-span-2">
-                <label className="font-bold text-slate-700 dark:text-slate-300 uppercase">
-                  Purpose of Request *
+              <div className="space-y-3 sm:col-span-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 uppercase block">
+                  Purpose of Request * ({selectedDocEntries.length}{' '}
+                  {selectedDocEntries.length === 1 ? 'Certificate' : 'Certificates'})
                 </label>
-                <textarea
-                  required
-                  rows={2}
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="e.g. Local Employment, Bank Loan, Scholarship, Hospital Assistance..."
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40 rounded-xl focus:ring-1 focus:ring-[#9C2007] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                />
+
+                {selectedDocEntries.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 italic p-3 rounded-xl bg-slate-50 dark:bg-[#152747] border border-slate-200 dark:border-blue-900/40">
+                    Select at least one certificate above to choose its purpose.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {selectedDocEntries.map(({ code, copies, doc }) => {
+                      const options = DOC_PURPOSES_MAP[code] || DOC_PURPOSES_MAP.BRGY_CLEARANCE;
+                      const chosen = selectedPurposes[code] || '';
+                      return (
+                        <div
+                          key={code}
+                          className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-[#152747]/70 border border-slate-200 dark:border-blue-900/40 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-black text-slate-900 dark:text-white">
+                              {doc?.name || code}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white dark:bg-[#0E1B33] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-blue-900/40">
+                              {copies} {copies === 1 ? 'copy' : 'copies'}
+                            </span>
+                          </div>
+
+                          <select
+                            required
+                            value={chosen}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSelectedPurposes((prev) => ({ ...prev, [code]: val }));
+                              if (val !== 'OTHERS') {
+                                setCustomPurposes((prev) => {
+                                  const next = { ...prev };
+                                  delete next[code];
+                                  return next;
+                                });
+                              }
+                            }}
+                            className="w-full px-3.5 py-2.5 bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/50 rounded-xl focus:ring-1 focus:ring-[#9C2007] text-slate-900 dark:text-white cursor-pointer"
+                          >
+                            <option value="">-- Select Purpose for {doc?.name || code} --</option>
+                            {options.map((item) => (
+                              <option key={item} value={item}>
+                                {item}
+                              </option>
+                            ))}
+                            <option value="OTHERS">Others (Specify purpose below)</option>
+                          </select>
+
+                          {chosen === 'OTHERS' && (
+                            <textarea
+                              required
+                              rows={2}
+                              value={customPurposes[code] || ''}
+                              onChange={(e) =>
+                                setCustomPurposes((prev) => ({ ...prev, [code]: e.target.value }))
+                              }
+                              placeholder={`Specify purpose for ${doc?.name || code}...`}
+                              className="w-full px-3.5 py-2.5 bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-blue-900/50 rounded-xl focus:ring-1 focus:ring-[#9C2007] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>

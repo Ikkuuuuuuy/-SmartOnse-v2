@@ -1,25 +1,79 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
+import { canAccessModule, getModuleKeyForPath, isAdminUser, normalizeRole, ROLES } from '@/lib/rbac';
 import { formatRelativePhTimestamp, createNotification } from '@/lib/notifications';
 
 export const dynamic = 'force-dynamic';
 
+function canViewNotificationHref(role: string, href?: string | null): boolean {
+  if (!href || !href.startsWith('/admin')) return true;
+  if (!isAdminUser(role)) return false;
+  const moduleKey = getModuleKeyForPath(href);
+  return !moduleKey || canAccessModule(role, moduleKey);
+}
+
 function buildNotificationWhere(sessionUser: { id: string; role: string }) {
+  const canonical = normalizeRole(sessionUser.role);
   const roleLower = sessionUser.role.toLowerCase();
-  if (isAdminUser(sessionUser.role)) {
+
+  if (canonical === ROLES.STAFF) {
     return {
       OR: [
         { targetUserId: sessionUser.id },
-        { targetRole: { in: ['all', 'admin', 'staff', roleLower] } },
+        { targetUserId: null, targetRole: { in: ['all', 'staff'] } },
+        { targetUserId: null, targetRole: 'admin', type: 'request' },
       ],
     };
   }
+
+  if (canonical === ROLES.SUPER_ADMIN || canonical === ROLES.BARANGAY_CAPTAIN) {
+    return {
+      OR: [
+        { targetUserId: sessionUser.id },
+        {
+          targetUserId: null,
+          targetRole: { in: ['all', 'admin', roleLower] },
+          type: { not: 'request' },
+        },
+      ],
+    };
+  }
+
+  if (canonical === ROLES.BARANGAY_COUNCILOR) {
+    return {
+      OR: [
+        { targetUserId: sessionUser.id },
+        {
+          targetUserId: null,
+          targetRole: { in: ['all', 'kagawad', 'barangay_councilor'] },
+          type: { not: 'request' },
+        },
+      ],
+    };
+  }
+
+  if (canonical === ROLES.SK_CHAIRPERSON || canonical === ROLES.SK_COUNCILOR) {
+    return {
+      OR: [
+        { targetUserId: sessionUser.id },
+        {
+          targetUserId: null,
+          targetRole: { in: ['all', 'sk', roleLower] },
+          type: { not: 'request' },
+        },
+      ],
+    };
+  }
+
   return {
     OR: [
       { targetUserId: sessionUser.id },
-      { targetUserId: null, targetRole: { in: ['all', 'resident'] } },
+      {
+        targetUserId: null,
+        targetRole: { in: ['all', 'resident'] },
+        type: { not: 'request' },
+      },
     ],
   };
 }
@@ -39,18 +93,20 @@ export async function GET() {
       take: 30,
     });
 
-    const formatted = items.map((n) => ({
-      id: n.id,
-      title: n.title,
-      description: n.description,
-      timestamp: formatRelativePhTimestamp(n.createdAt),
-      createdAt: n.createdAt.toISOString(),
-      type: n.type,
-      targetRole: n.targetRole,
-      targetUserId: n.targetUserId,
-      href: n.href || undefined,
-      read: n.read,
-    }));
+    const formatted = items
+      .filter((n) => canViewNotificationHref(sessionUser.role, n.href))
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        description: n.description,
+        timestamp: formatRelativePhTimestamp(n.createdAt),
+        createdAt: n.createdAt.toISOString(),
+        type: n.type,
+        targetRole: n.targetRole,
+        targetUserId: n.targetUserId,
+        href: n.href || undefined,
+        read: n.read,
+      }));
 
     return NextResponse.json({
       notifications: formatted,
@@ -76,12 +132,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Title and description are required' }, { status: 400 });
     }
 
+    const resolvedTargetRole = targetRole || (isAdminUser(sessionUser.role) ? 'admin' : 'resident');
+    const isBroadcastTarget = ['all', 'admin', 'staff', 'kagawad', 'sk'].includes(resolvedTargetRole);
+    const resolvedTargetUserId =
+      targetUserId !== undefined
+        ? targetUserId
+        : isBroadcastTarget
+        ? null
+        : sessionUser.id;
+
     const created = await createNotification({
       title,
       description,
       type: type || 'system',
-      targetRole: targetRole || (isAdminUser(sessionUser.role) ? 'admin' : 'resident'),
-      targetUserId: targetUserId ?? sessionUser.id,
+      targetRole: resolvedTargetRole,
+      targetUserId: resolvedTargetUserId,
       href,
     });
 

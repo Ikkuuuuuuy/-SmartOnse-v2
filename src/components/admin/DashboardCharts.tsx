@@ -551,7 +551,7 @@ export default function DashboardCharts({ selectedPeriod, analytics }: Dashboard
 
         {/* Dynamic Interactive SVG Donut */}
         <div className="flex items-center justify-center py-2 relative">
-          <div className="relative w-48 h-48">
+          <div className="relative w-56 h-56">
             <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
               {donutSlices.map((slice) => {
                 const isHovered = hoveredSectorIndex === slice.index;
@@ -564,7 +564,7 @@ export default function DashboardCharts({ selectedPeriod, analytics }: Dashboard
                     r={radius}
                     fill="transparent"
                     stroke={slice.color}
-                    strokeWidth={isHovered ? 21 : 17}
+                    strokeWidth={isHovered ? 18 : 14}
                     strokeDasharray={`${slice.strokeDash} ${circumference}`}
                     strokeDashoffset={-slice.offset}
                     className="transition-all duration-200 cursor-pointer"
@@ -579,11 +579,11 @@ export default function DashboardCharts({ selectedPeriod, analytics }: Dashboard
             </svg>
 
             {/* Dynamic Center Label (Transforms on Hover) */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-3 pointer-events-none">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-9 pointer-events-none">
               {activeSector ? (
-                <div className="animate-in zoom-in-90 duration-150 space-y-0.5">
+                <div className="animate-in zoom-in-90 duration-150 space-y-0.5 max-w-[124px]">
                   <span
-                    className="text-[10px] font-black uppercase block tracking-wider truncate max-w-[120px]"
+                    className="text-[10px] font-black uppercase block tracking-wider truncate"
                     style={{ color: activeSector.color }}
                   >
                     {activeSector.shortName}
@@ -591,19 +591,19 @@ export default function DashboardCharts({ selectedPeriod, analytics }: Dashboard
                   <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white block leading-tight font-mono">
                     {activeSector.percentage}%
                   </span>
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block font-mono">
-                    {activeSector.count} reqs • ₱{activeSector.amount.toLocaleString()}
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block font-mono leading-tight">
+                    {activeSector.count} reqs &bull; ₱{activeSector.amount.toLocaleString()}
                   </span>
                 </div>
               ) : (
-                <div className="space-y-0.5">
-                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest block">
-                    Total System Volume
+                <div className="space-y-0.5 max-w-[124px]">
+                  <span className="text-[9px] font-black uppercase text-slate-500 dark:text-slate-400 tracking-wider leading-tight block">
+                    Total Volume
                   </span>
-                  <span className="text-xl font-black text-slate-900 dark:text-white block font-mono">
+                  <span className="text-xl font-black text-slate-900 dark:text-white block font-mono leading-tight">
                     {analytics?.summary.totalRequests ?? stats.totalClearances} Reqs
                   </span>
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block font-mono">
+                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block font-mono leading-tight">
                     ₱{(analytics?.summary.realizedRevenue ?? stats.totalRevenue).toLocaleString('en-US', { minimumFractionDigits: 2 })} Earned
                   </span>
                 </div>

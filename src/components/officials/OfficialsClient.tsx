@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/contexts/LanguageContext';
 import OfficialCard from '@/components/officials/OfficialCard';
-import { Building2, Sparkles, Users, ArrowRight } from 'lucide-react';
+import { Building2, Users, ArrowRight } from 'lucide-react';
 
 interface OfficialsClientProps {
   barangayOfficials: any[];
@@ -90,7 +90,7 @@ export default function OfficialsClient({ barangayOfficials, skOfficials }: Offi
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200 dark:border-blue-900/50">
             <div>
               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-bold text-[10px] uppercase tracking-[0.3em] mb-1">
-                <Sparkles className="w-4 h-4" />
+                <Users className="w-4 h-4" />
                 <span>Sangguniang Kabataan</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight uppercase">

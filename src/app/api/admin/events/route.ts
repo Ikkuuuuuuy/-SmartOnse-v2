@@ -3,9 +3,19 @@ import prisma from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { isAdminUser } from '@/lib/rbac';
 import { createNotification } from '@/lib/notifications';
+import {
+  getPhNowParts,
+  phDateStart,
+  phDateEnd,
+  phMonthStart,
+  phMonthEnd,
+} from '@/lib/ph-time';
 
-// GET /api/admin/events - List all community events
-export async function GET() {
+const MONTH_RE = /^\d{4}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// GET /api/admin/events - List all community events with optional date/month/category/search filters
+export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
     if (!sessionUser || !isAdminUser(sessionUser.role)) {
@@ -15,7 +25,52 @@ export async function GET() {
       );
     }
 
+    const { searchParams } = new URL(req.url);
+    const monthParam = (searchParams.get('month') || '').trim();
+    const dateParam = (searchParams.get('date') || '').trim();
+    const startDateParam = (searchParams.get('startDate') || '').trim();
+    const endDateParam = (searchParams.get('endDate') || '').trim();
+    const categoryParam = (searchParams.get('category') || '').trim();
+    const searchParam = (searchParams.get('search') || '').trim();
+
+    const dateFilter: { gte?: Date; lte?: Date } = {};
+    if (DATE_RE.test(dateParam)) {
+      dateFilter.gte = phDateStart(dateParam);
+      dateFilter.lte = phDateEnd(dateParam);
+    } else if (MONTH_RE.test(monthParam)) {
+      const [yearStr, monthStr] = monthParam.split('-');
+      const year = parseInt(yearStr, 10);
+      const month = parseInt(monthStr, 10);
+      if (month >= 1 && month <= 12) {
+        dateFilter.gte = phMonthStart(year, month);
+        dateFilter.lte = phMonthEnd(year, month);
+      }
+    } else {
+      if (DATE_RE.test(startDateParam)) {
+        dateFilter.gte = phDateStart(startDateParam);
+      }
+      if (DATE_RE.test(endDateParam)) {
+        dateFilter.lte = phDateEnd(endDateParam);
+      }
+    }
+
+    const whereClause: Record<string, unknown> = {};
+    if (dateFilter.gte || dateFilter.lte) {
+      whereClause.eventDate = dateFilter;
+    }
+    if (categoryParam && categoryParam.toUpperCase() !== 'ALL') {
+      whereClause.category = { equals: categoryParam, mode: 'insensitive' };
+    }
+    if (searchParam) {
+      whereClause.OR = [
+        { title: { contains: searchParam, mode: 'insensitive' } },
+        { location: { contains: searchParam, mode: 'insensitive' } },
+        { description: { contains: searchParam, mode: 'insensitive' } },
+      ];
+    }
+
     const events = await prisma.event.findMany({
+      where: whereClause,
       orderBy: { eventDate: 'desc' },
     });
 
@@ -23,11 +78,13 @@ export async function GET() {
       const d = new Date(evt.eventDate);
       const isPast = d.getTime() < Date.now();
       const dateStr = d.toLocaleDateString('en-US', {
+        timeZone: 'Asia/Manila',
         month: 'long',
         day: 'numeric',
         year: 'numeric',
       });
       const timeStr = d.toLocaleTimeString('en-US', {
+        timeZone: 'Asia/Manila',
         hour: '2-digit',
         minute: '2-digit',
       });
@@ -36,7 +93,7 @@ export async function GET() {
         id: evt.id,
         title: evt.title,
         date: dateStr,
-        rawDate: evt.eventDate.toISOString().slice(0, 10),
+        rawDate: getPhNowParts(d).dateStr,
         time: timeStr || '09:00 AM - 04:00 PM',
         location: evt.location,
         category: evt.category || 'General Assembly',

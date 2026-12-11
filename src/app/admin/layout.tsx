@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { canAccessModule, isAdminUser, normalizeRole, ROLES } from '@/lib/rbac';
+import {
+  canAccessModule,
+  isAdminUser,
+  isSkUser,
+  getModuleKeyForPath,
+  getDefaultDestination,
+  normalizeRole,
+  ROLES,
+} from '@/lib/rbac';
 import { 
   ShieldAlert, 
   User, 
@@ -67,8 +75,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      setCurrentTime(now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      setCurrentDate(now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }));
+      setCurrentTime(now.toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      setCurrentDate(now.toLocaleDateString('en-US', { timeZone: 'Asia/Manila', month: 'short', day: '2-digit', year: 'numeric' }));
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
@@ -76,6 +84,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
+    if (!user || !canAccessModule(user.role, 'verifications')) {
+      setPendingCount(null);
+      return;
+    }
     const fetchPending = async () => {
       try {
         const res = await fetch('/api/admin/residents?type=pending');
@@ -88,7 +100,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     fetchPending();
     const interval = setInterval(fetchPending, 30000); // refresh every 30s
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -97,8 +109,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       } else {
         router.replace('/login');
       }
+      return;
     }
-  }, [user, isLoading, router]);
+    if (!isLoading && user && isAdminUser(user.role)) {
+      const moduleKey = getModuleKeyForPath(pathname);
+      if (moduleKey && !canAccessModule(user.role, moduleKey)) {
+        router.replace(getDefaultDestination(user.role));
+      }
+    }
+  }, [user, isLoading, pathname, router]);
 
   // 1. Loading or Unauthenticated: Immediately redirect to login
   if (isLoading || !user) {
@@ -147,11 +166,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           <div className="flex flex-col sm:flex-row gap-2 pt-2">
             <Link
-              href="/portal/request"
+              href={isSkUser(user.role) ? '/sk-programs' : '/portal/request'}
               className="flex-1 py-3 rounded-xl bg-[#9C2007] hover:bg-[#8B1A05] text-white font-black text-xs uppercase tracking-wider shadow-md transition flex items-center justify-center gap-1.5"
             >
               <FileText className="w-4 h-4" />
-              <span>Resident Services</span>
+              <span>{isSkUser(user.role) ? 'SK Youth Programs' : 'Resident Services'}</span>
             </Link>
 
             <Link
@@ -379,6 +398,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 >
                   <User className="w-4 h-4 text-amber-400" />
                   <span>Account Overview</span>
+                </Link>
+
+                <Link
+                  href="/track"
+                  onClick={() => setUserMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-200 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-emerald-400" />
+                  <span>Track Document</span>
                 </Link>
 
                 <Link

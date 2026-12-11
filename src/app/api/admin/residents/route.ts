@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSessionUser, hashPassword } from '@/lib/auth';
-import { isAdminUser } from '@/lib/rbac';
+import { canAccessModule } from '@/lib/rbac';
 
 // GET /api/admin/residents
 export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'residents')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }
@@ -127,7 +127,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser || !isAdminUser(sessionUser.role)) {
+    if (!sessionUser || !canAccessModule(sessionUser.role, 'residents')) {
       return NextResponse.json(
         { error: 'Unauthorized: Administrative access required.' },
         { status: 401 }

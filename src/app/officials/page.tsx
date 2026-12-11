@@ -16,14 +16,14 @@ const FALLBACK_OFFICIALS = [
   },
   {
     id: 'brgy-02',
-    name: 'Elena V. Gutierrez',
+    name: 'Maria Nina Teope',
     position: 'Barangay Treasurer',
     committee: 'Finance, Budget & Appropriations',
     avatarUrl: '/images/barangay-onse-seal.png',
   },
   {
     id: 'brgy-03',
-    name: 'Maria Elena C. Gomez',
+    name: 'Leila L. Kanseko',
     position: 'Barangay Secretary',
     committee: 'Secretariat & Administrative Records',
     avatarUrl: '/images/barangay-onse-seal.png',

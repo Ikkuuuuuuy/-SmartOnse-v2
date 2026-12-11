@@ -30,7 +30,7 @@ export async function PATCH(
       const digits = trimmed.replace(/\D/g, '');
       if (/[a-zA-Z]/.test(trimmed) || (trimmed && digits.length < 7)) {
         return NextResponse.json(
-          { error: 'Contact number must be a valid numeric phone number (e.g., 0917-888-0000). Letters are not allowed.' },
+          { error: 'Contact number must be a valid numeric phone number (e.g., 09178880000). Letters are not allowed.' },
           { status: 400 }
         );
       }

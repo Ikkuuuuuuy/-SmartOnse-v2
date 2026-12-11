@@ -179,7 +179,9 @@ export async function POST(req: Request) {
       : 'Homeowner / Permanent Resident';
     const safeIsHead = Boolean(isHeadOfFamily);
     const safeFamilyCount = Math.min(30, Math.max(1, Number(familyMembersCount) || 1));
-    const encodedHouseholdRole = `${safeIsHead ? 'Head' : 'Member'} | ${safeResidencyType} | Family:${safeFamilyCount}`;
+    const encodedHouseholdRole = safeIsHead
+      ? `Head | ${safeResidencyType} | Family:${safeFamilyCount}`
+      : `Member | ${safeResidencyType}`;
     const safeYears = typeof yearsOfResidency === 'number' && yearsOfResidency >= 0
       ? Math.round(yearsOfResidency)
       : 1;
